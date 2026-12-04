@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi Douches</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a5f8a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux, familial, clair — un tableau de bord de maison, pas de bureau.
+   IDEA: la salle de bain carrelée et son compteur d'eau.
+   PICTURE: un grand réservoir d'eau vivant qui se remplit pendant la douche, jauge 50 / 80 L.
+   COLOUR and TYPE: carrelage blanc, bleu eau profond dominant, turquoise en soutien, corail pour l'eau chaude ; Baloo 2 + Nunito Sans.
+   LAYOUT: en haut, la salle de bain en direct (membres + réservoir) ; puis bilan, historique, réglages. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f7f9,#0b1820);--panel:light-dark(#ffffff,#122631);--ink:light-dark(#0d2430,#e6f2f6);--mute:light-dark(#5b7380,#93aeba);--line:light-dark(#dde7ec,#21404e);--blue:light-dark(#0a5f8a,#4cb8e8);--aqua:light-dark(#18a7b5,#3fd0dc);--hot:light-dark(#e8553a,#ff7a5c);--ok:light-dark(#1f9d55,#46d07f);--warn:light-dark(#e08a00,#ffb43d);--bad:light-dark(#d23b2e,#ff6a5c);--tile:light-dark(#e7eef2,#0f202a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,34px)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.pri{background:var(--blue);color:#fff;border-color:transparent}.dan{color:var(--bad)}
+input{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+.mute{color:var(--mute)}.small{font-size:13px}.nw{white-space:nowrap}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:#fff;background-image:linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:44px 44px}
+.top .wrap{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{font-size:clamp(34px,6vw,52px)}.top p{margin:4px 0 0;opacity:.85}
+.top button{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+#note{margin-top:10px;font-size:13px;opacity:.85}
+</style>
+<header class="band top"><div class="wrap">
+  <div><h1>Suivi Douches</h1><p id="sub">La salle de bain de la famille, en direct.</p><div id="note">Connexion aux données…</div></div>
+  <button id="goSet" type="button">Réglages</button>
+</div></header>
+
+<style>
+.live{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:stretch}
+@media(max-width:760px){.live{grid-template-columns:minmax(0,1fr)}.tankbox{order:-1}}
+.mems{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-content:start}
+.mem{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.mem .nm{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.mem.on{border:2px solid var(--aqua);box-shadow:0 8px 24px -12px var(--aqua)}
+.mem .t{font-family:"Baloo 2",system-ui,sans-serif;font-size:30px;line-height:1}
+.mem .row{display:flex;gap:6px;flex-wrap:wrap}.mem .row button{flex:1 1 auto;padding:0 10px;font-size:14px}
+.mem .go{background:var(--blue);color:#fff;border:0}
+.mem .water{background:var(--aqua);color:#04262c;border:0}
+.tankbox{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center}
+.tank{height:280px}.tank svg{width:100%;height:100%}
+.big{font-family:"Baloo 2",system-ui,sans-serif;font-size:clamp(40px,7vw,52px);line-height:1;font-weight:800}
+.tk dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.tk dt{color:var(--mute)}.tk dd{margin:0;font-weight:800;text-align:right}
+@keyframes wave{to{transform:translateX(-120px)}}.wv{animation:wave 4s linear infinite}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:10px}.legend span{display:flex;gap:5px;align-items:center}
+</style>
+<section class="band"><div class="wrap">
+  <div class="live">
+    <div>
+      <h2>Qui est dans la salle de bain ?</h2>
+      <p class="mute" style="margin:6px 0 14px">Scanne la carte NFC de la porte en entrant et en sortant, ou appuie ici.</p>
+      <div class="mems" id="mems"></div>
+    </div>
+    <div class="tankbox" id="tankbox">
+      <div class="tank" id="tank"></div>
+      <div class="tk" id="tk"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.dash{background:var(--tile)}
+.hd{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;min-height:38px;border-radius:9px}.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border-radius:16px;padding:14px 16px}.kpi b{display:block;font-family:"Baloo 2",system-ui,sans-serif;font-size:clamp(26px,4vw,34px);line-height:1.1}.kpi span{font-size:13px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:18px;padding:16px 18px}.card h3{font-size:21px;margin-bottom:10px}
+.pr{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.pr:last-child{border:0}
+.bar{height:14px;border-radius:7px;background:var(--tile);overflow:hidden}.bar i{display:block;height:100%;border-radius:7px}
+.eco{background:var(--ok);color:#fff;font-size:12px;font-weight:800;border-radius:20px;padding:1px 8px;margin-left:6px}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin-top:6px}.hours i{height:34px;border-radius:4px;background:var(--blue)}
+.hl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.fun{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media(max-width:520px){.fun{grid-template-columns:minmax(0,1fr)}}
+.fun div{background:var(--tile);border-radius:14px;padding:12px}.fun b{font-family:"Baloo 2",system-ui,sans-serif;font-size:26px;display:block;line-height:1.1}
+</style>
+<section class="band dash" id="dash"><div class="wrap">
+  <div class="hd"><h2 id="dTitle">Le bilan de la famille</h2>
+    <div class="seg" role="group" aria-label="Période"><button type="button" data-p="7" aria-pressed="true">7 jours</button><button type="button" data-p="30" aria-pressed="false">30 jours</button><button type="button" data-p="0" aria-pressed="false">Tout</button></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><h3>Litres par jour</h3><div class="fig" id="chart"><svg id="chartSvg" role="img" aria-label="Litres par jour et par personne"></svg></div><div class="legend" id="leg"></div></div>
+    <div class="card"><h3>Qui consomme combien ?</h3><div id="ppl"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Les heures de pointe</h3><p class="mute small" style="margin:0">Minutes passées dans la salle de bain selon l'heure d'entrée.</p><div class="hours" id="hours"></div><div class="hl"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div></div>
+    <div class="card"><h3>Pour se rendre compte</h3><div class="fun" id="fun"></div></div>
+  </div>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:16px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mute);font-weight:700}
+td.n,th.n{text-align:right;white-space:nowrap}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+.empty{background:var(--panel);border-radius:16px;padding:24px;text-align:center}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<section class="band"><div class="wrap">
+  <div class="hd"><h2>Historique</h2><span class="mute small" id="hCount"></span></div>
+  <div id="hist"></div>
+</div></section>
+
+<style>
+.set{background:var(--tile)}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:800px){.sg{grid-template-columns:minmax(0,1fr)}}
+.fld{display:grid;gap:4px;margin-bottom:12px}.fld label{font-weight:700}
+.mrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.mrow input[type=color]{padding:4px;width:44px}
+.lk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.lk code{font-size:13px;overflow-wrap:anywhere;color:var(--mute)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;transition:transform .3s;z-index:9;max-width:92vw}
+#toast.s{transform:translateX(-50%) translateY(0)}
+</style>
+<section class="band set" id="reglages"><div class="wrap">
+  <div class="hd"><h2>Réglages</h2></div>
+  <div class="sg">
+    <div class="card">
+      <h3>Calculs</h3>
+      <div class="fld"><label for="sFlow">Débit de la douche (L/min)</label><input id="sFlow" type="number" step="0.5" min="1" inputmode="decimal"><span class="mute small">Chronomètre le remplissage d'un seau de 2 L : 12 s = 10 L/min.</span></div>
+      <div class="fld"><label for="sDed">Temps hors de l'eau à déduire (min)</label><input id="sDed" type="number" step="1" min="0" inputmode="numeric"><span class="mute small">Déshabillage, habillage, brossage de dents… Utilisé seulement sans la carte « douche ».</span></div>
+      <div class="fld"><label for="sCost">Coût d'un litre d'eau chaude (€/L)</label><input id="sCost" type="number" step="0.001" min="0" inputmode="decimal"><span class="mute small">Eau + chauffage : en général entre 0,008 et 0,015 €.</span></div>
+      <button class="pri" id="saveS" type="button">Enregistrer</button>
+      <h3 style="margin-top:22px">Membres</h3>
+      <div id="mlist"></div>
+      <div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><input id="newM" placeholder="Prénom" aria-label="Nouveau membre"><button id="addM" type="button">Ajouter</button></div>
+    </div>
+    <div class="card">
+      <h3>Cartes NFC (Raccourcis iPhone)</h3>
+      <p class="mute small" style="margin-top:0">Raccourcis → Automatisation → NFC → scanner la carte → action « Ouvrir les URL » avec le lien de la personne. La carte <b>Porte</b> suffit ; la carte <b>Douche</b> (optionnelle) mesure l'eau pour de vrai.</p>
+      <div id="links"></div>
+      <h3 style="margin-top:22px">Données</h3>
+      <div class="btns"><button id="cpCsv" type="button">Copier en CSV</button><button id="cpJson" type="button">Copier en JSON</button><button id="demo" type="button">Charger un exemple</button></div>
+      <textarea id="out" aria-label="Export" readonly hidden></textarea>
+      <div class="btns" style="margin-top:10px"><button class="dan" id="clrDemo" type="button">Effacer l'exemple</button><button class="dan" id="clrAll" type="button">Effacer tout l'historique</button></div>
+    </div>
+  </div>
+</div></section>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
+const LS = "suiviDouches.v1";
+const DEF = {flow:10, deduct:3, cost:0.01, members:[{id:"papa",name:"Papa",color:"#0a5f8a"},{id:"maman",name:"Maman",color:"#e8553a"}]};
+const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
+const S = {cfg:null, sess:[], act:{}, ready:false, mode:"…", period:7, ro:false};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cfg = () => S.cfg || DEF;
+const mem = id => cfg().members.find(m => m.id === id) || {id, name:id, color:"#888"};
+const slug = s => (s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "membre").slice(0,24);
+const fmtL = n => Math.round(n).toLocaleString("fr-FR") + " L";
+const fmtE = n => n.toLocaleString("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtD = ms => { const s = Math.max(0, Math.round(ms/1000)), m = Math.floor(s/60); return m >= 60 ? Math.floor(m/60)+" h "+String(m%60).padStart(2,"0") : m+":"+String(s%60).padStart(2,"0"); };
+const mins = ms => Math.round(ms/60000) + " min";
+const dayKey = t => { const d = new Date(t); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
+const lvl = l => l < 50 ? "var(--ok)" : l <= 80 ? "var(--warn)" : "var(--bad)";
+let toastT;
+const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("s"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("s"), 3200); };
+
+/* Calcul : eau mesurée (carte douche) sinon temps dans la salle de bain moins le forfait */
+function water(a, now){
+  const c = cfg(); const end = a.end || now;
+  if (a.noShower) return {ms:0, l:0, mode:"aucune"};
+  let w = a.waterMs || 0; if (a.waterStart) w += end - a.waterStart;
+  if (w > 0 || a.measured) return {ms:w, l:w/60000*c.flow, mode:"mesurée"};
+  const ms = Math.max(0, (end - a.start) - c.deduct*60000);
+  return {ms, l:ms/60000*c.flow, mode:"estimée"};
+}
+
+/* ---------- Stockage : base partagée Claude, sinon localStorage ---------- */
+let store;
+function localStore(){
+  let d = {cfg:null, sess:[], act:{}};
+  try { d = Object.assign(d, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch(e){} sync(); };
+  const sync = () => { S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b)=>b.start-a.start); S.act = Object.assign({}, d.act); render(); };
+  S.mode = "local"; S.ready = true; sync();
+  return {
+    setCfg: async c => { d.cfg = c; save(); },
+    addSess: async s => { s.id = s.id || "s"+Date.now()+Math.random().toString(36).slice(2,6); d.sess.push(s); save(); },
+    delSess: async id => { d.sess = d.sess.filter(s => s.id !== id); save(); },
+    setAct: async (mid, a) => { if (a) d.act[mid] = a; else delete d.act[mid]; save(); }
+  };
+}
+function dbStore(db){
+  S.mode = "partagé";
+  const got = {c:false, s:false, a:false};
+  const done = k => { got[k] = true; if (got.c && got.s && got.a && !S.ready){ S.ready = true; clearTimeout(lt); render(); runHash(); } };
+  const lt = setTimeout(() => { if (!S.ready){ S.ready = true; note("Données pas encore joignables — l'affichage peut être en retard."); render(); runHash(); } }, 10000);
+  const err = e => { clearTimeout(lt); S.ready = true; note("Données indisponibles ("+e.code+")."); render(); };
+  db.doc("config/main").onSnapshot(s => { S.cfg = s.exists ? s.data() : null; if (!s.metadata.fromCache) done("c"); render(); }, err);
+  db.collection("sessions").orderBy("start","desc").limit(1000).onSnapshot(q => { S.sess = q.docs.map(d => Object.assign({id:d.id}, d.data())); if (!q.metadata.fromCache) done("s"); render(); }, err);
+  db.collection("active").onSnapshot(q => { const a = {}; q.docs.forEach(d => a[d.id] = d.data()); S.act = a; if (!q.metadata.fromCache) done("a"); render(); }, err);
+  const w = async (p, f) => { try { await f(); } catch(e){ if (e && e.code === "invalid_argument") { S.ro = true; toast("Tu peux consulter, mais pas modifier : demande l'accès Contributeur."); } else if (e && e.code === "quota_exceeded") toast("Base pleine : efface d'anciennes données."); else toast("Échec de l'enregistrement, réessaie."); render(); throw e; } };
+  return {
+    setCfg: c => w(0, () => db.doc("config/main").set(c)),
+    addSess: s => w(0, () => db.collection("sessions").doc().set(s)),
+    delSess: id => w(0, () => db.doc("sessions/"+id).delete()),
+    setAct: (mid, a) => w(0, () => a ? db.doc("active/"+mid).set(a) : db.doc("active/"+mid).delete())
+  };
+}
+function note(t){ $("note").textContent = t; }
+
+/* ---------- Actions ---------- */
+async function startBath(mid, withWater){
+  const now = Date.now();
+  await store.setAct(mid, {start:now, waterStart: withWater ? now : null, waterMs:0, measured:!!withWater, noShower:false});
+  toast(mem(mid).name + " entre dans la salle de bain");
+}
+async function endBath(mid){
+  const a = S.act[mid]; if (!a) return; const now = Date.now(); const c = cfg();
+  const w = water(Object.assign({}, a, {end:now}), now);
+  await store.addSess({who:mid, start:a.start, end:now, bathMs:now-a.start, waterMs:Math.round(w.ms), mode:w.mode, liters:Math.round(w.l*10)/10, cost:Math.round(w.l*c.cost*100)/100});
+  await store.setAct(mid, null);
+  toast(mem(mid).name + " : " + fmtL(w.l) + " · " + fmtE(w.l*c.cost));
+}
+async function toggleBath(mid){ const a = S.act[mid]; if (!a) return startBath(mid, false); if (Date.now()-a.start < 20000) return toast("Scan ignoré (double scan)"); return endBath(mid); }
+async function toggleWater(mid){
+  const a = S.act[mid], now = Date.now();
+  if (!a) return startBath(mid, true);
+  if (a.waterStart){ if (now - a.waterStart < 10000) return toast("Scan ignoré (double scan)"); await store.setAct(mid, Object.assign({}, a, {waterStart:null, waterMs:(a.waterMs||0)+now-a.waterStart})); toast("Eau coupée — pense à scanner la porte en sortant"); }
+  else { await store.setAct(mid, Object.assign({}, a, {waterStart:now, measured:true, noShower:false})); toast("Eau ouverte pour " + mem(mid).name); }
+}
+async function patchAct(mid, p){ const a = S.act[mid]; if (a) await store.setAct(mid, Object.assign({}, a, p)); }
+
+/* Liens NFC : #sdb-prenom (porte) et #douche-prenom (douche), ou ?user=&action= en auto-hébergement */
+let hashDone = false;
+function runHash(){
+  if (hashDone) return; hashDone = true;
+  let kind, id;
+  const m = location.hash.match(/^#(sdb|douche)-([a-z0-9-]+)$/);
+  if (m){ kind = m[1]; id = m[2]; }
+  else { const p = new URLSearchParams(location.search); if (p.get("user")){ id = slug(p.get("user")); kind = p.get("action") === "water" ? "douche" : "sdb"; } }
+  if (!id) return;
+  const key = location.hash + location.search, seen = (() => { try { return sessionStorage.getItem("sdHash"); } catch(e){ return null; } })();
+  try { history.replaceState(null, "", location.pathname); } catch(e){}
+  if (seen === key + "@" + Math.floor(Date.now()/15000)) return;
+  try { sessionStorage.setItem("sdHash", key + "@" + Math.floor(Date.now()/15000)); } catch(e){}
+  if (!cfg().members.some(x => x.id === id)) return toast("Membre inconnu : " + id);
+  (kind === "douche" ? toggleWater(id) : toggleBath(id)).catch(()=>{});
+}
+addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash(); });
+
+/* ---------- Rendu ---------- */
+function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
+function renderLive(){
+  const now = Date.now(), c = cfg();
+  $("note").textContent = !S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil." : "Données partagées entre tous les téléphones de la famille.";
+  $("mems").innerHTML = c.members.map(m => {
+    const a = S.act[m.id];
+    if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div><div class="row"><button class="go" data-a="in" data-m="${esc(m.id)}" type="button">Entrer</button></div></div>`; }
+    const w = water(a, now);
+    return `<div class="mem on"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="t" data-tick="${esc(m.id)}">${fmtD(now-a.start)}</div><div class="small mute" data-sub="${esc(m.id)}">${a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain"} · ${fmtL(w.l)}</div><div class="row"><button class="water" data-a="w" data-m="${esc(m.id)}" type="button">${a.waterStart ? "Couper l'eau" : "Ouvrir l'eau"}</button><button class="go" data-a="out" data-m="${esc(m.id)}" type="button">Sortir</button></div><div class="row"><button data-a="ns" data-m="${esc(m.id)}" type="button">${a.noShower ? "Finalement, douche" : "Pas de douche"}</button><button data-a="x" data-m="${esc(m.id)}" type="button">Annuler</button></div></div>`;
+  }).join("") || `<div class="empty">Ajoute les membres de la famille dans les réglages.</div>`;
+  renderTank(now);
+}
+function renderTank(now){
+  const ids = Object.keys(S.act); const c = cfg();
+  let l = 0, who = null, w, a;
+  if (ids.length){ who = ids.sort((x,y) => S.act[y].start - S.act[x].start)[0]; a = S.act[who]; w = water(a, now); l = w.l; }
+  else if (S.sess[0]){ who = S.sess[0].who; l = S.sess[0].liters; }
+  const max = 120, H = 260, lv = Math.min(1, l/max), y = 20 + (1-lv)*H, col = lvl(l);
+  const mk = v => 20 + (1 - v/max)*H;
+  const waves = "M0 " + y + " q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V300 H0Z";
+  $("tank").innerHTML = `<svg viewBox="0 0 120 300" role="img" aria-label="Réservoir : ${Math.round(l)} litres"><defs><clipPath id="cp"><rect x="10" y="20" width="100" height="${H}" rx="18"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="10" y="20" width="100" height="${H}" rx="18" fill="var(--tile)"/><g clip-path="url(#cp)"><g class="wv"><path d="${waves}" transform="translate(0 0)" fill="${col}" opacity=".95"/><path d="${waves}" transform="translate(120 0)" fill="${col}" opacity=".95"/></g><rect x="10" y="20" width="100" height="${H}" fill="url(#gl)"/></g><line x1="10" x2="110" y1="${mk(50)}" y2="${mk(50)}" stroke="var(--mute)" stroke-dasharray="4 4"/><line x1="10" x2="110" y1="${mk(80)}" y2="${mk(80)}" stroke="var(--mute)" stroke-dasharray="4 4"/><rect x="10" y="20" width="100" height="${H}" rx="18" fill="none" stroke="var(--line)" stroke-width="3"/><rect x="40" y="6" width="40" height="14" rx="5" fill="var(--blue)"/></svg>`;
+  const m = who ? mem(who) : null;
+  $("tk").innerHTML = !who ? `<div class="big" style="color:var(--mute)">0 L</div><p class="mute">Personne pour l'instant. La jauge se remplit dès qu'une douche commence.</p>`
+    : `<div class="mute small">${ids.length ? "En direct · " + esc(m.name) : "Dernière douche · " + esc(m.name)}</div><div class="big" style="color:${col}">${fmtL(l)}</div><dl><dt>Coût</dt><dd>${fmtE(l*c.cost)}</dd>${a ? `<dt>Salle de bain</dt><dd>${fmtD(now-a.start)}</dd><dt>Eau ${w.mode}</dt><dd>${fmtD(w.ms)}</dd>` : `<dt>Durée</dt><dd>${mins(S.sess[0].bathMs)}</dd>`}</dl><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>&lt; 50 L</span><span><i class="dot" style="background:var(--warn)"></i>50–80 L</span><span><i class="dot" style="background:var(--bad)"></i>&gt; 80 L</span></div>`;
+}
+function inPeriod(){ const p = S.period; if (!p) return S.sess; const t0 = new Date(); t0.setHours(0,0,0,0); const from = t0.getTime() - (p-1)*86400000; return S.sess.filter(s => s.start >= from); }
+function renderDash(){
+  const L = inPeriod(), c = cfg();
+  const sh = L.filter(s => s.liters > 0), tl = L.reduce((a,s) => a+s.liters, 0), tc = L.reduce((a,s) => a+s.cost, 0);
+  const avgB = L.length ? L.reduce((a,s) => a+s.bathMs, 0)/L.length : 0;
+  $("kpis").innerHTML = [[fmtL(tl),"d'eau chaude"],[fmtE(tc),"dépensés"],[sh.length,"douches · moy. "+(sh.length?fmtL(tl/sh.length):"—")],[mins(avgB),"par passage en salle de bain"]].map(k => `<div class="kpi"><b class="nw">${k[0]}</b><span>${k[1]}</span></div>`).join("");
+  // par personne
+  const per = c.members.map(m => { const x = L.filter(s => s.who === m.id), y = x.filter(s => s.liters > 0); return {m, n:y.length, avg:y.length ? y.reduce((a,s)=>a+s.liters,0)/y.length : 0, bath:x.length ? x.reduce((a,s)=>a+s.bathMs,0)/x.length : 0, tot:x.reduce((a,s)=>a+s.liters,0)}; });
+  const mx = Math.max(1, ...per.map(p => p.avg)), act = per.filter(p => p.n), eco = act.length > 1 ? act.reduce((a,b) => b.avg < a.avg ? b : a) : null;
+  $("ppl").innerHTML = per.map(p => `<div class="pr"><div><b>${esc(p.m.name)}</b>${p === eco ? '<span class="eco">Éco</span>' : ""}<div class="mute small">${p.n} douche${p.n>1?"s":""} · ${mins(p.bath)}</div></div><div class="bar"><i style="width:${p.avg/mx*100}%;background:${esc(p.m.color)}"></i></div><b class="nw">${p.n ? fmtL(p.avg) : "—"}</b></div>`).join("") + `<p class="mute small" style="margin:8px 0 0">Litres moyens par douche. Le badge Éco va au plus économe.</p>`;
+  // heures
+  const hm = Array(24).fill(0); L.forEach(s => hm[new Date(s.start).getHours()] += s.bathMs/60000); const hx = Math.max(1, ...hm);
+  $("hours").innerHTML = hm.map((v,h) => `<i title="${h} h : ${Math.round(v)} min" style="opacity:${v ? .15 + .85*v/hx : .06}"></i>`).join("");
+  // équivalences
+  const days = S.period || Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...L.map(s => s.start)))/86400000));
+  $("fun").innerHTML = `<div><b>${Math.round(tl/1.5).toLocaleString("fr-FR")}</b><span class="small">bouteilles de 1,5 L</span></div><div><b>${(tl/150).toLocaleString("fr-FR",{maximumFractionDigits:1})}</b><span class="small">baignoires remplies</span></div><div><b class="nw">${fmtE(tc/days*30)}</b><span class="small">par mois à ce rythme</span></div>`;
+  $("leg").innerHTML = c.members.map(m => `<span><i class="dot" style="background:${esc(m.color)}"></i>${esc(m.name)}</span>`).join("");
+  drawChart();
+}
+function buckets(){
+  const L = inPeriod(), out = [], t0 = new Date(); t0.setHours(0,0,0,0);
+  if (S.period){ for (let i = S.period-1; i >= 0; i--){ const d = new Date(t0.getTime() - i*86400000); out.push({k:dayKey(d), lab:S.period === 7 ? d.toLocaleDateString("fr-FR",{weekday:"short"}) : String(d.getDate()), v:{}}); } L.forEach(s => { const b = out.find(o => o.k === dayKey(s.start)); if (b) b.v[s.who] = (b.v[s.who]||0) + s.liters; }); }
+  else { for (let i = 11; i >= 0; i--){ const d = new Date(t0.getTime() - i*7*86400000); out.push({from:d.getTime()-6*86400000, to:d.getTime()+86400000, lab:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"}), v:{}}); } L.forEach(s => { const b = out.find(o => s.start >= o.from && s.start < o.to); if (b) b.v[s.who] = (b.v[s.who]||0) + s.liters; }); }
+  return out;
+}
+const svg = $("chartSvg");
+function drawChart(){
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const B = buckets(), ms = cfg().members, pad = {l:36, r:8, t:10, b:24};
+  const tot = B.map(b => Object.values(b.v).reduce((a,x) => a+x, 0)), mx = Math.max(50, ...tot), top = Math.ceil(mx/50)*50;
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, bw = iw/B.length, gap = Math.min(10, bw*.25);
+  const y = v => pad.t + ih - v/top*ih;
+  let g = "";
+  const st = [25,50,100,200,250,500,1000,2000,5000].find(s => top/s <= 5) || top;
+  for (let v = 0; v <= top; v += st) g += `<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${Math.round(v)}</text>`;
+  B.forEach((b,i) => { let acc = 0; const x = pad.l + i*bw + gap/2;
+    ms.forEach(m => { const v = b.v[m.id]||0; if (!v) return; g += `<rect x="${x}" y="${y(acc+v)}" width="${Math.max(1,bw-gap)}" height="${Math.max(0,y(acc)-y(acc+v))}" fill="${esc(m.color)}" rx="2"><title>${esc(m.name)} : ${Math.round(v)} L</title></rect>`; acc += v; });
+    const step = W < 520 ? Math.ceil(B.length/6) : B.length > 15 ? 3 : 1;
+    if (i % step === 0 || i === B.length-1) g += `<text x="${x+(bw-gap)/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(b.lab)}</text>`; });
+  if (!tot.some(Boolean)) g += `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Pas encore de douche sur la période</text>`;
+  svg.innerHTML = g;
+}
+const chartRO = new ResizeObserver(drawChart); chartRO.observe(svg);
+let histN = 30;
+function renderHist(){
+  $("hCount").textContent = S.sess.length ? S.sess.length + " passage" + (S.sess.length>1?"s":"") : "";
+  if (!S.sess.length){ $("hist").innerHTML = `<div class="empty"><p>Aucun passage enregistré pour l'instant.</p><button class="pri" data-a="demo" type="button">Voir avec un exemple</button></div>`; return; }
+  $("hist").innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Quand</th><th>Qui</th><th class="n">Salle de bain</th><th class="n">Eau</th><th class="n">Litres</th><th class="n">Coût</th><th></th></tr></thead><tbody>${S.sess.slice(0,histN).map(s => `<tr><td class="nw">${new Date(s.start).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${s.demo ? ' <span class="mute small">(exemple)</span>' : ""}</td><td><span class="dot" style="display:inline-block;background:${esc(mem(s.who).color)}"></span> ${esc(mem(s.who).name)}</td><td class="n">${mins(s.bathMs)}</td><td class="n">${s.mode === "aucune" ? "pas de douche" : mins(s.waterMs) + " " + esc(s.mode)}</td><td class="n"><b style="color:${lvl(s.liters)}">${fmtL(s.liters)}</b></td><td class="n">${fmtE(s.cost)}</td><td class="n"><button data-a="del" data-id="${esc(s.id)}" type="button">Supprimer</button></td></tr>`).join("")}</tbody></table></div>${S.sess.length > histN ? '<p><button data-a="more" type="button">Afficher plus</button></p>' : ""}`;
+}
+function base(){ if (APP_URL && S.mode !== "local") return APP_URL; return location.origin + location.pathname; }
+let setDirty = false;
+function renderSet(){
+  const c = cfg();
+  if (!setDirty){ $("sFlow").value = c.flow; $("sDed").value = c.deduct; $("sCost").value = c.cost; }
+  $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
+  const local = S.mode === "local";
+  $("links").innerHTML = c.members.map(m => { const u1 = local ? base()+"?user="+encodeURIComponent(m.id)+"&action=toggle" : base()+"#sdb-"+m.id, u2 = local ? base()+"?user="+encodeURIComponent(m.id)+"&action=water" : base()+"#douche-"+m.id;
+    return `<div class="lk"><div><b>${esc(m.name)} · Porte</b><br><code>${esc(u1)}</code></div><button data-cp="${esc(u1)}" type="button">Copier</button></div><div class="lk"><div><b>${esc(m.name)} · Douche</b> <span class="mute small">optionnel</span><br><code>${esc(u2)}</code></div><button data-cp="${esc(u2)}" type="button">Copier</button></div>`; }).join("");
+}
+function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
+setInterval(tick, 1000);
+
+/* ---------- Exemple ---------- */
+async function loadDemo(){
+  const c = cfg(); let ms = c.members;
+  if (ms.length < 3){ ms = [{id:"papa",name:"Papa",color:COLORS[0]},{id:"maman",name:"Maman",color:COLORS[1]},{id:"lea",name:"Léa",color:COLORS[2]},{id:"hugo",name:"Hugo",color:COLORS[3]}]; await store.setCfg(Object.assign({}, c, {members:ms})); }
+  const t0 = new Date(); t0.setHours(0,0,0,0); let r = 7;
+  const rnd = () => (r = (r*9301+49297) % 233280) / 233280;
+  toast("Chargement de l'exemple…");
+  for (let d = 9; d >= 1; d--) for (const m of ms){ if (rnd() < .25) continue;
+    const start = t0.getTime() - d*86400000 + (rnd() < .6 ? 6.5 + rnd()*2 : 19 + rnd()*3)*3600000, bath = (8 + rnd()*16)*60000, noS = rnd() < .12, wms = noS ? 0 : Math.min(bath - 3*60000, (3.5 + rnd()*6)*60000), l = wms/60000*c.flow, meas = rnd() < .5;
+    await store.addSess({who:m.id, start:Math.round(start), end:Math.round(start+bath), bathMs:Math.round(bath), waterMs:Math.round(wms), mode:noS ? "aucune" : meas ? "mesurée" : "estimée", liters:Math.round(l*10)/10, cost:Math.round(l*c.cost*100)/100, demo:true}); }
+  toast("Exemple chargé — efface-le dans les réglages quand tu veux");
+}
+
+/* ---------- Événements ---------- */
+const armed = {};
+const confirm2 = (k, btn, label) => { if (armed[k] && Date.now() - armed[k] < 4000){ delete armed[k]; return true; } armed[k] = Date.now(); btn.textContent = label; return false; };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b || !store) return;
+  const a = b.dataset.a, mid = b.dataset.m;
+  try {
+    if (b.dataset.cp){ try { await navigator.clipboard.writeText(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
+    if (a === "in") await startBath(mid, false);
+    else if (a === "out") await endBath(mid);
+    else if (a === "w") await toggleWater(mid);
+    else if (a === "ns") await patchAct(mid, {noShower:!S.act[mid].noShower, waterStart:null});
+    else if (a === "x"){ if (confirm2("x"+mid, b, "Sûr ?")) { await store.setAct(mid, null); toast("Passage annulé"); } }
+    else if (a === "del"){ if (confirm2("d"+b.dataset.id, b, "Confirmer")) { await store.delSess(b.dataset.id); toast("Supprimé"); } }
+    else if (a === "more"){ histN += 50; renderHist(); }
+    else if (a === "demo") await loadDemo();
+    else if (a === "rm"){ if (confirm2("r"+mid, b, "Confirmer")) await store.setCfg(Object.assign({}, cfg(), {members:cfg().members.filter(m => m.id !== mid)})); }
+  } catch(err){}
+});
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { S.period = +b.dataset.p; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderDash(); }));
+$("goSet").addEventListener("click", () => $("reglages").scrollIntoView({behavior:"smooth"}));
+["sFlow","sDed","sCost"].forEach(id => $(id).addEventListener("input", () => setDirty = true));
+$("saveS").addEventListener("click", async () => { const f = +$("sFlow").value, d = +$("sDed").value, c = +$("sCost").value; if (!(f > 0) || !(d >= 0) || !(c >= 0)) return toast("Valeurs invalides"); setDirty = false; await store.setCfg(Object.assign({}, cfg(), {flow:f, deduct:d, cost:c})).catch(()=>{}); toast("Réglages enregistrés"); });
+$("mlist").addEventListener("change", async e => { const t = e.target, c = cfg(); const ms = c.members.map(m => Object.assign({}, m)); const m = ms.find(x => x.id === (t.dataset.n || t.dataset.c)); if (!m) return; if (t.dataset.n) m.name = t.value.trim() || m.name; else m.color = t.value; await store.setCfg(Object.assign({}, c, {members:ms})).catch(()=>{}); });
+$("addM").addEventListener("click", async () => { const n = $("newM").value.trim(); if (!n) return; const c = cfg(); let id = slug(n), k = 2; while (c.members.some(m => m.id === id)) id = slug(n) + "-" + k++; await store.setCfg(Object.assign({}, c, {members:[...c.members, {id, name:n, color:COLORS[c.members.length % COLORS.length]}]})).catch(()=>{}); $("newM").value = ""; });
+$("newM").addEventListener("keydown", e => { if (e.key === "Enter") $("addM").click(); });
+const csv = () => "date;personne;salle_de_bain_min;eau_min;mode;litres;cout_eur\n" + S.sess.map(s => [new Date(s.start).toLocaleString("fr-FR"), mem(s.who).name, Math.round(s.bathMs/60000), Math.round(s.waterMs/60000), s.mode, String(s.liters).replace(".",","), String(s.cost).replace(".",",")].join(";")).join("\n");
+const out = async txt => { $("out").hidden = false; $("out").value = txt; try { await navigator.clipboard.writeText(txt); toast("Copié dans le presse-papiers"); } catch(e){ $("out").select(); toast("Texte affiché ci-dessous, copie-le à la main"); } };
+$("cpCsv").addEventListener("click", () => out(csv()));
+$("cpJson").addEventListener("click", () => out(JSON.stringify({reglages:cfg(), passages:S.sess}, null, 1)));
+$("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target, "Confirmer")) return; for (const s of S.sess.filter(s => s.demo)) await store.delSess(s.id).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
+$("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; for (const s of S.sess.slice()) await store.delSess(s.id).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
+
+/* ---------- Démarrage ---------- */
+render();
+const fallback = () => { if (!store){ store = localStore(); runHash(); } };
+if (window.claude && typeof window.claude.use === "function"){
+  window.claude.use("db").then(db => { if (store) return; if (db){ store = dbStore(db); } else fallback(); }).catch(fallback);
+} else fallback();
+}
+</script>
+</body>
+</html>
