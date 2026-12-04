@@ -21,3 +21,8 @@ Sans la carte douche, l'eau = temps en salle de bain − forfait déshabillage (
 Sur chaque iPhone : **Raccourcis → Automatisation → + → NFC → Scanner** la carte, coche **Exécuter immédiatement**, action **Ouvrir les URL** avec le lien de la personne (copié depuis **Réglages → Cartes NFC**).
 
 Comme une même carte ne peut déclencher qu'une seule automatisation par téléphone, chaque personne scanne la même carte avec *son* lien.
+
+## Mise à jour des téléphones
+
+`index.html` contient `const APP_VERSION`. L'appli relit sa page à l'ouverture et au retour, et se recharge si le numéro a changé.
+Le hook `.githooks/pre-commit` change le numéro à chaque commit de `index.html` : dans un nouveau clone, lancer une fois `git config core.hooksPath .githooks`.

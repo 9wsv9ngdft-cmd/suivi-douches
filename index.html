@@ -181,6 +181,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
+const APP_VERSION = "2026-12-04.154411";
 const LS = "suiviDouches.v1";
 const DEF = {flow:10, deduct:3, cost:0.01, members:[]};
 const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
@@ -485,6 +486,23 @@ $("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target,
 $("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url)) return toast("Adresse invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
 $("sOff").addEventListener("click", e => { if (!confirm2("off", e.target, "Confirmer")) return; try { localStorage.removeItem(SYNC); } catch(err){} location.reload(); });
 $("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Rien à partager : l'adresse de l'appli suffit"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
+
+/* ---------- Mise à jour automatique (comme Wouaf) : relit la page sur le serveur et se recharge si la version a changé ---------- */
+let updChecking = false;
+async function checkUpdate(){
+  if (updChecking) return; updChecking = true;
+  try {
+    const r = await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"});
+    const m = (await r.text()).match(/const APP_VERSION = "2026-12-04.154411"]+)"/);
+    if (m && m[1] !== APP_VERSION && !document.querySelector("#reglages input:focus")) location.replace(location.pathname + location.search);
+  } catch(e){}
+  updChecking = false;
+}
+if (location.protocol.startsWith("http")){
+  setTimeout(checkUpdate, 1500);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+  addEventListener("pageshow", e => { if (e.persisted) checkUpdate(); });
+}
 
 /* ---------- Démarrage ---------- */
 { const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Change APP_VERSION dans index.html à chaque commit qui le modifie : les téléphones voient la nouvelle version et se rechargent.
+if git diff --cached --name-only | grep -qx "index.html"; then
+  v="$(date +%Y-%m-%d.%H%M%S)"
+  sed -i.bak "s/const APP_VERSION = \"[^\"]*\"/const APP_VERSION = \"$v\"/" index.html && rm -f index.html.bak
+  git add index.html
+fi
