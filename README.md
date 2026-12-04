@@ -1,23 +1,20 @@
 # Suivi Douches
 
-Suivi familial de la salle de bain et de la consommation d'eau des douches, déclenché par cartes NFC (Raccourcis iPhone). Les données sont partagées entre tous les téléphones grâce à un Google Sheet.
+Suivi familial de la salle de bain et de la consommation d'eau des douches, déclenché par cartes NFC (Raccourcis iPhone). Les données sont partagées entre tous les téléphones grâce à un petit serveur C## 1. Le serveur familial (une seule fois)
 
-## 1. Le Google Sheet (base partagée, une seule fois)
+1. Cloudflare → **Workers & Pages → Create → Import a repository** → `suivi-douches`, dossier racine (*root directory*) : `worker`. Déployer.
+2. Dans le Worker **suivi-douches** → **Settings → Variables and Secrets → Add** : type **Secret**, nom `CLE_FAMILLE`, valeur = ta clé familiale (jamais sur GitHub).
 
-1. Crée un Google Sheet vide, par exemple « Suivi Douches ».
-2. **Extensions → Apps Script**, efface le contenu et colle `apps-script/Code.gs`.
-3. Remplace `METS-TA-CLE-ICI` par ta clé secrète (ne la mets jamais sur GitHub).
-4. **Déployer → Nouveau déploiement → Application Web** : *Exécuter en tant que* **Moi**, *Qui a accès* **Tout le monde**. Autorise l'accès.
-5. Copie l'URL qui finit par `/exec`.
+Chaque push dans `worker/` met le serveur à jour tout seul. Adresse : `https://suivi-douches.6fgbcr2vtp.workers.dev`.
 
-Les passages arrivent dans l'onglet `passages` (lisible et exportable) ; réglages et douches en cours dans l'onglet `etat`.
-
-Après une modification du script : **Déployer → Gérer les déploiements → modifier → Nouvelle version** (l'URL ne change pas).
+Données gardées : prénoms, heures d'entrée/sortie, durées, litres, coût. Rien d'autre. Seuls les téléphones qui ont la clé y accèdent.
 
 ## 2. L'appli
 
-Ouvre `https://<pseudo>.github.io/suivi-douches/`, va dans **Réglages → Partage familial**, colle l'URL et la clé, puis **Connecter**.
+Ouvre `https://9wsv9ngdft-cmd.github.io/suivi-douches/`, **Réglages → Partage familial**, entre la clé, **Connecter**.
 **Copier le lien d'installation** et envoie-le à la famille : chacun l'ouvre une fois dans Safari, puis **Partager → Sur l'écran d'accueil**.
+
+er → Sur l'écran d'accueil**.
 
 ## 3. Les cartes NFC
 

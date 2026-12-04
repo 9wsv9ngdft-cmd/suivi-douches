@@ -156,10 +156,10 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
     </div>
     <div class="card">
       <div id="syncBox">
-      <h3>Partage familial (Google Sheet)</h3>
-      <p class="mute small" style="margin-top:0">Colle l'adresse de l'Apps Script et la clé. Ensuite, envoie le lien d'installation à chacun : il l'ouvre une fois, et c'est branché.</p>
-      <div class="fld"><label for="sUrl">Adresse de l'Apps Script</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></div>
-      <div class="fld"><label for="sKey">Clé</label><input id="sKey" autocomplete="off"></div>
+      <h3>Partage familial</h3>
+      <p class="mute small" style="margin-top:0">Entre la clé familiale, puis envoie le lien d'installation à chacun : il l'ouvre une fois, et c'est branché.</p>
+      <div class="fld"><label for="sKey">Clé familiale</label><input id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <details class="small"><summary class="mute">Adresse du serveur</summary><div class="fld" style="margin-top:6px"><input id="sUrl" autocomplete="off" aria-label="Adresse du serveur"></div></details>
       <div class="btns"><button class="pri" id="sCon" type="button">Connecter</button><button id="sLink" type="button">Copier le lien d'installation</button><button class="dan" id="sOff" type="button">Déconnecter</button></div>
       <p class="mute small" id="syncSt"></p>
       </div>
@@ -206,9 +206,10 @@ function water(a, now){
   return {ms, l:ms/60000*c.flow, mode:"estimée"};
 }
 
-/* ---------- Stockage : base Claude, Google Sheet familial, sinon cet appareil ---------- */
+/* ---------- Stockage : base Claude, serveur familial (Worker Cloudflare), sinon cet appareil ---------- */
 let store;
 const SYNC = LS + ".sync";
+const SERVEUR = "https://suivi-douches.6fgbcr2vtp.workers.dev";
 const newId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function applyOp(d, o){
   if (o.op === "setCfg") d.cfg = o.cfg;
@@ -239,14 +240,14 @@ function sheetStore(url, key){
   let d = memDoc(LS + ".cache"), pending = 0, q = Promise.resolve();
   S.mode = "sheet";
   const take = st => {
-    if (!st || st.error){ note(st && st.error === "cle" ? "Clé de synchronisation refusée : vérifie-la dans les réglages." : "Le Google Sheet ne répond pas correctement."); return false; }
+    if (!st || st.error){ note(st && st.error === "cle" ? "Clé familiale refusée : vérifie-la dans les réglages." : st.error === "config" ? "Serveur pas encore configuré (clé secrète manquante dans Cloudflare)." : st.error === "plein" ? "Serveur plein : efface d'anciennes douches." : "Le serveur familial ne répond pas correctement."); return false; }
     d = {cfg:st.cfg || null, sess:st.sess || [], act:st.act || {}};
     try { localStorage.setItem(LS + ".cache", JSON.stringify(d)); } catch(e){}
     S.synced = Date.now(); S.msg = ""; return true;
   };
   const pull = async () => {
     if (pending) return;
-    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); const st = await r.json(); if (!pending && take(st)) show(d); }
+    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); const st = await r.json(); S.offline = false; if (!pending && take(st)) show(d); }
     catch(e){ S.offline = true; note("Hors ligne : affichage des dernières données connues."); }
   };
   const send = o => { applyOp(d, o); show(d); pending++;
@@ -323,7 +324,7 @@ addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash();
 function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
 function renderLive(){
   const now = Date.now(), c = cfg();
-  $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Branche le Google Sheet dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le Google Sheet de la famille." : "Données partagées entre tous les téléphones de la famille.");
+  $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le serveur familial." : "Données partagées entre tous les téléphones de la famille.");
   $("mems").innerHTML = c.members.map(m => {
     const a = S.act[m.id];
     if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div><div class="row"><button class="go" data-a="in" data-m="${esc(m.id)}" type="button">Entrer</button></div></div>`; }
@@ -396,7 +397,7 @@ function renderHist(){
 }
 function base(){ if (APP_URL && S.mode === "partagé") return APP_URL; return location.origin + location.pathname; }
 function syncCfg(){ try { return JSON.parse(localStorage.getItem(SYNC) || "null"); } catch(e){ return null; } }
-function qlink(extra){ const sc = syncCfg(), p = new URLSearchParams(extra); if (S.mode === "sheet" && sc){ p.set("sync", sc.url); p.set("k", sc.k); } return base() + "?" + p.toString(); }
+function qlink(extra){ const sc = syncCfg(), p = new URLSearchParams(extra); if (S.mode === "sheet" && sc){ if (sc.url !== SERVEUR) p.set("sync", sc.url); p.set("k", sc.k); } return base() + "?" + p.toString(); }
 let setDirty = false;
 function renderSet(){
   const c = cfg();
@@ -404,7 +405,7 @@ function renderSet(){
   if (!$("mlist").contains(document.activeElement)) $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
   const q = S.mode !== "partagé";
   $("syncBox").hidden = S.mode === "partagé";
-  const sc = syncCfg(); if (sc && document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc.url; $("sKey").value = sc.k; }
+  const sc = syncCfg(); if (document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc ? sc.url : SERVEUR; $("sKey").value = sc ? sc.k : ""; }
   $("syncSt").textContent = S.mode === "sheet" ? (S.synced ? "Connecté · dernière synchro " + new Date(S.synced).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "Connexion…") : "Pas connecté : les données restent sur ce téléphone.";
   $("links").innerHTML = c.members.map(m => { const u1 = q ? qlink({user:m.id, action:"toggle"}) : base()+"#sdb-"+m.id, u2 = q ? qlink({user:m.id, action:"water"}) : base()+"#douche-"+m.id;
     return `<div class="lk"><div><b>${esc(m.name)} · Porte</b><br><code>${esc(u1)}</code></div><button data-cp="${esc(u1)}" type="button">Copier</button></div><div class="lk"><div><b>${esc(m.name)} · Douche</b> <span class="mute small">optionnel</span><br><code>${esc(u2)}</code></div><button data-cp="${esc(u2)}" type="button">Copier</button></div>`; }).join("");
@@ -460,13 +461,13 @@ $("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target
 $("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; await store.delMany(S.sess.map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
 
 /* ---------- Synchro ---------- */
-$("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim(), k = $("sKey").value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) || !k) return toast("Adresse ou clé invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
+$("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url) || !k) return toast("Entre la clé familiale"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
 $("sOff").addEventListener("click", e => { if (!confirm2("off", e.target, "Confirmer")) return; try { localStorage.removeItem(SYNC); } catch(err){} location.reload(); });
-$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Connecte d'abord le Google Sheet"); const u = base() + "?" + new URLSearchParams({sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
+$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Entre d'abord la clé familiale"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
 
 /* ---------- Démarrage ---------- */
-{ const p = new URLSearchParams(location.search); const u = p.get("sync"), k = p.get("k");
-  if (u && k && /^https:\/\/script\.google(usercontent)?\.com\//.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} if (!p.get("user")) try { history.replaceState(null, "", location.pathname); } catch(e){} } }
+{ const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");
+  if (k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} if (!p.get("user")) try { history.replaceState(null, "", location.pathname); } catch(e){} } }
 render();
 const fallback = () => { if (store) return; const sc = syncCfg(); if (sc){ store = sheetStore(sc.url, sc.k); } else { store = localStore(); runHash(); } };
 if (window.claude && typeof window.claude.use === "function"){
