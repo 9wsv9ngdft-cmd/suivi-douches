@@ -1,13 +1,8 @@
 # Suivi Douches
 
-Suivi familial de la salle de bain et de la consommation d'eau des douches, déclenché par cartes NFC (Raccourcis iPhone). Les données sont partagées entre tous les téléphones grâce à un petit serveur C## 1. Le serveur familial (une seule fois)
+Suivi familial de la salle de bain et de la consommation d'eau des douches, déclenché par cartes NFC (Raccourcis iPhone). Les données sont partagées entre tous les téléphones grâce à un petit serveur C## 1. Le serveur familial
 
-1. Cloudflare → **Workers & Pages → Create → Import a repository** → `suivi-douches`, dossier racine (*root directory*) : `worker`. Déployer.
-2. Dans le Worker **suivi-douches** → **Settings → Variables and Secrets → Add** : type **Secret**, nom `CLE_FAMILLE`, valeur = ta clé familiale (jamais sur GitHub).
-
-Chaque push dans `worker/` met le serveur à jour tout seul. Adresse : `https://suivi-douches.6fgbcr2vtp.workers.dev`.
-
-Données gardées : prénoms, heures d'entrée/sortie, durées, litres, coût. Rien d'autre. Seuls les téléphones qui ont la clé y accèdent.
+Les données passent par le Worker Cloudflare de Wouaf Balades (`wouaf-notifs`, routes `/douches`, données à part sous `dch:`), qui se déploie tout seul depuis le dépôt `wouaf-balades`. Rien à configurer.
 
 ## 2. L'appli
 

@@ -211,7 +211,7 @@ function water(a, now){
 /* ---------- Stockage : base Claude, serveur familial (Worker Cloudflare), sinon cet appareil ---------- */
 let store;
 const SYNC = LS + ".sync";
-const SERVEUR = "https://suivi-douches.6fgbcr2vtp.workers.dev";
+const SERVEUR = "https://wouaf-notifs.6fgbcr2vtp.workers.dev/douches";
 const newId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function applyOp(d, o){
   if (o.op === "setCfg") d.cfg = o.cfg;
