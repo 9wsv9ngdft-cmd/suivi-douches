@@ -72,6 +72,7 @@ input{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--l
     <div>
       <h2>Qui est dans la salle de bain ?</h2>
       <p class="mute" style="margin:6px 0 14px">Scanne la carte NFC de la porte en entrant et en sortant, ou appuie ici.</p>
+      <div id="devAsk"></div>
       <div id="whoami"></div>
       <div class="mems" id="mems"></div>
     </div>
@@ -181,7 +182,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
-const APP_VERSION = "2026-12-04.161757";
+const APP_VERSION = "2026-12-04.162007";
 const LS = "suiviDouches.v1";
 const DEF = {flow:10, deduct:3, cost:0.01, members:[]};
 const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
@@ -223,6 +224,9 @@ function applyOp(d, o){
   else if (o.op === "addMany") d.sess.push(...o.list);
   else if (o.op === "del" || o.op === "delMany"){ const ids = new Set(o.ids || [o.id]); d.sess = d.sess.filter(s => !ids.has(s.id)); }
   else if (o.op === "setAct"){ if (o.a) d.act[o.mid] = o.a; else delete d.act[o.mid]; }
+  else if (o.op === "merge" && d.cfg){ const f = d.cfg.members.find(x => x.id === o.from), t = d.cfg.members.find(x => x.id === o.to);
+    if (f && t && f !== t){ if (f.dev) t.dev = f.dev; d.cfg.members = d.cfg.members.filter(x => x !== f); d.sess.forEach(s => { if (s.who === f.id){ s.who = t.id; s.name = t.name; } });
+      if (d.act[f.id]){ if (!d.act[t.id]) d.act[t.id] = d.act[f.id]; delete d.act[f.id]; } } }
 }
 function opsOn(send){
   const tag = s => Object.assign({id:newId(), name:mem(s.who).name}, s);
@@ -232,7 +236,8 @@ function opsOn(send){
     addMany: l => send({op:"addMany", list:l.map(tag)}),
     delSess: id => send({op:"del", id}),
     delMany: ids => send({op:"delMany", ids}),
-    setAct: (mid, a) => send({op:"setAct", mid, a})
+    setAct: (mid, a) => send({op:"setAct", mid, a}),
+    merge: (from, to) => send({op:"merge", from, to})
   };
 }
 function memDoc(key){ let d = {cfg:null, sess:[], act:{}}; try { d = Object.assign(d, JSON.parse(localStorage.getItem(key) || "{}")); } catch(e){} return d; }
@@ -336,8 +341,13 @@ function renderWho(){
   $("whoami").innerHTML = me && !S.pick ? `<p class="small mute" style="margin:-6px 0 12px">Ce téléphone est à <b style="color:var(--ink)">${esc(me.name)}</b> · <button type="button" data-a="pick" style="min-height:32px;font-size:13px;padding:0 10px">changer</button></p>`
     : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, la carte NFC saura qui badge.</p><div class="btns">${c.members.map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input id="meNew" placeholder="${c.members.length ? "Ou un autre prénom" : "Ton prénom"}" aria-label="Ton prénom" autocomplete="given-name"><button class="pri" type="button" data-a="meAdd">C'est moi</button></div></div>`;
 }
+function renderDevAsk(){
+  const c = cfg(), box = $("devAsk"); if (box.contains(document.activeElement)) return;
+  const un = c.members.filter(m => m.dev && (m.auto || m.name === m.dev)), known = c.members.filter(m => !un.includes(m));
+  box.innerHTML = un.map(u => `<div class="card" style="border:2px solid var(--warn);margin-bottom:12px"><b>📱 L'iPhone « ${esc(u.dev)} » a badgé. C'est qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, il sera reconnu tout seul.</p><div class="btns">${known.map(k => `<button type="button" data-a="link" data-f="${esc(u.id)}" data-m="${esc(k.id)}"><span class="dot" style="display:inline-block;background:${esc(k.color)};margin-right:6px"></span>${esc(k.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input data-ren="${esc(u.id)}" placeholder="${known.length ? "Ou un autre prénom" : "Son prénom"}" aria-label="Prénom"><button class="pri" type="button" data-a="linkNew" data-f="${esc(u.id)}">OK</button></div></div>`).join("");
+}
 function renderLive(){
-  const now = Date.now(), c = cfg(); renderWho();
+  const now = Date.now(), c = cfg(); renderWho(); renderDevAsk();
   $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le serveur familial." : "Données partagées entre tous les téléphones de la famille.");
   $("mems").innerHTML = c.members.map(m => {
     const a = S.act[m.id];
@@ -456,6 +466,13 @@ document.addEventListener("click", async e => {
     if (a === "meAdd"){ const n = ($("meNew").value || "").trim(); if (!n) return toast("Écris ton prénom"); const c = cfg(); let m = c.members.find(x => x.name.toLowerCase() === n.toLowerCase());
       if (!m){ let id = slug(n), k = 2; while (c.members.some(x => x.id === id)) id = slug(n) + "-" + k++; m = {id, name:n, color:COLORS[c.members.length % COLORS.length]}; await store.setCfg(Object.assign({}, c, {members:[...c.members, m]})); }
       try { localStorage.setItem(ME, m.id); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Bienvenue " + m.name + " ! Va dans Réglages pour la carte NFC."); return; }
+    if (a === "link"){ document.activeElement.blur(); await store.merge(b.dataset.f, mid); renderDevAsk(); toast("C'est noté : cet iPhone est à " + mem(mid).name); return; }
+    if (a === "linkNew"){ const inp = document.querySelector(`[data-ren="${CSS.escape(b.dataset.f)}"]`), n = (inp && inp.value || "").trim(); if (!n) return toast("Écris le prénom");
+      const c = cfg(), ex = c.members.find(x => x.name.toLowerCase() === n.toLowerCase() && x.id !== b.dataset.f);
+      document.activeElement.blur();
+      if (ex){ await store.merge(b.dataset.f, ex.id); }
+      else { await store.setCfg(Object.assign({}, c, {members:c.members.map(x => x.id === b.dataset.f ? Object.assign({}, x, {name:n, auto:false}) : x)})); }
+      renderDevAsk(); toast("C'est noté : " + n); return; }
     if (a === "pick"){ S.pick = true; renderWho(); return; }
     if (a === "in") await startBath(mid, false);
     else if (a === "out") await endBath(mid);
