@@ -72,6 +72,7 @@ input{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--l
     <div>
       <h2>Qui est dans la salle de bain ?</h2>
       <p class="mute" style="margin:6px 0 14px">Scanne la carte NFC de la porte en entrant et en sortant, ou appuie ici.</p>
+      <div id="whoami"></div>
       <div class="mems" id="mems"></div>
     </div>
     <div class="tankbox" id="tankbox">
@@ -164,7 +165,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
       <p class="mute small" id="syncSt"></p>
       </div>
       <h3 style="margin-top:22px">Cartes NFC (Raccourcis iPhone)</h3>
-      <p class="mute small" style="margin-top:0">Raccourcis → Automatisation → NFC → scanner la carte → action « Ouvrir les URL » avec le lien de la personne. La carte <b>Porte</b> suffit ; la carte <b>Douche</b> (optionnelle) mesure l'eau pour de vrai.</p>
+      <p class="mute small" style="margin-top:0">Comme pour Wouaf : Raccourcis → Automatisation → <b>+</b> → NFC → Scanner la carte → Exécuter immédiatement → action « Ouvrir les URL » avec le lien ci-dessous.</p>
       <div id="links"></div>
       <h3 style="margin-top:22px">Données</h3>
       <div class="btns"><button id="cpCsv" type="button">Copier en CSV</button><button id="cpJson" type="button">Copier en JSON</button><button id="demo" type="button">Charger un exemple</button></div>
@@ -303,16 +304,18 @@ async function toggleWater(mid){
 async function patchAct(mid, p){ const a = S.act[mid]; if (a) await store.setAct(mid, Object.assign({}, a, p)); }
 
 /* Liens NFC : #sdb-prenom (porte) et #douche-prenom (douche), ou ?user=&action= en auto-hébergement */
+const ME = LS + ".moi";
+const moi = () => { try { return localStorage.getItem(ME) || ""; } catch(e){ return ""; } };
 let hashDone = false;
 function runHash(){
   if (hashDone) return; hashDone = true;
   let kind, id;
-  const m = location.hash.match(/^#(sdb|douche)-([a-z0-9-]+)$/);
-  if (m){ kind = m[1]; id = m[2]; }
+  const m = location.hash.match(/^#(sdb|douche)(?:-([a-z0-9-]+))?$/);
+  if (m){ kind = m[1]; id = m[2] || moi(); if (!id){ try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} return toast("Choisis d'abord à qui est ce téléphone (en haut)"); } }
   else { const p = new URLSearchParams(location.search); if (p.get("user")){ id = slug(p.get("user")); kind = p.get("action") === "water" ? "douche" : "sdb"; } }
   if (!id) return;
   const key = location.hash + location.search, seen = (() => { try { return sessionStorage.getItem("sdHash"); } catch(e){ return null; } })();
-  try { history.replaceState(null, "", location.pathname); } catch(e){}
+  try { const kk = new URLSearchParams(location.search).get("k"); history.replaceState(null, "", location.pathname + (kk ? "?k=" + encodeURIComponent(kk) : "")); } catch(e){}
   if (seen === key + "@" + Math.floor(Date.now()/15000)) return;
   try { sessionStorage.setItem("sdHash", key + "@" + Math.floor(Date.now()/15000)); } catch(e){}
   if (!cfg().members.some(x => x.id === id)) return toast("Membre inconnu : " + id);
@@ -322,8 +325,13 @@ addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash();
 
 /* ---------- Rendu ---------- */
 function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
+function renderWho(){
+  const c = cfg(), me = c.members.find(m => m.id === moi());
+  $("whoami").innerHTML = me && !S.pick ? `<p class="small mute" style="margin:-6px 0 12px">Ce téléphone est à <b style="color:var(--ink)">${esc(me.name)}</b> · <button type="button" data-a="pick" style="min-height:32px;font-size:13px;padding:0 10px">changer</button></p>`
+    : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">À faire une seule fois : la carte NFC saura alors qui badge.</p><div class="btns">${c.members.map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div></div>`;
+}
 function renderLive(){
-  const now = Date.now(), c = cfg();
+  const now = Date.now(), c = cfg(); renderWho();
   $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le serveur familial." : "Données partagées entre tous les téléphones de la famille.");
   $("mems").innerHTML = c.members.map(m => {
     const a = S.act[m.id];
@@ -407,8 +415,8 @@ function renderSet(){
   $("syncBox").hidden = S.mode === "partagé";
   const sc = syncCfg(); if (document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc ? sc.url : SERVEUR; $("sKey").value = sc ? sc.k : ""; }
   $("syncSt").textContent = S.mode === "sheet" ? (S.synced ? "Connecté · dernière synchro " + new Date(S.synced).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "Connexion…") : "Pas connecté : les données restent sur ce téléphone.";
-  $("links").innerHTML = c.members.map(m => { const u1 = q ? qlink({user:m.id, action:"toggle"}) : base()+"#sdb-"+m.id, u2 = q ? qlink({user:m.id, action:"water"}) : base()+"#douche-"+m.id;
-    return `<div class="lk"><div><b>${esc(m.name)} · Porte</b><br><code>${esc(u1)}</code></div><button data-cp="${esc(u1)}" type="button">Copier</button></div><div class="lk"><div><b>${esc(m.name)} · Douche</b> <span class="mute small">optionnel</span><br><code>${esc(u2)}</code></div><button data-cp="${esc(u2)}" type="button">Copier</button></div>`; }).join("");
+  const host = location.host + location.pathname, w1 = "webapp://" + host + "#sdb", w2 = "webapp://" + host + "#douche";
+  $("links").innerHTML = `<div class="lk"><div><b>Carte de la porte</b> <span class="mute small">(entrée / sortie)</span><br><code>${esc(w1)}</code></div><button data-cp="${esc(w1)}" type="button">Copier</button></div><div class="lk"><div><b>Carte de la douche</b> <span class="mute small">(optionnelle : eau ouverte / coupée)</span><br><code>${esc(w2)}</code></div><button data-cp="${esc(w2)}" type="button">Copier</button></div><p class="mute small">Le même lien pour tout le monde : l'appli sait qui badge grâce au choix « Ce téléphone est à… ». Le lien <code>webapp://</code> ouvre l'appli de l'écran d'accueil (comme pour Wouaf).</p>`;
 }
 function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
 setInterval(tick, 1000);
@@ -435,6 +443,8 @@ document.addEventListener("click", async e => {
   const a = b.dataset.a, mid = b.dataset.m;
   try {
     if (b.dataset.cp){ try { await navigator.clipboard.writeText(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
+    if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; render(); toast("Ce téléphone est à " + mem(mid).name); return; }
+    if (a === "pick"){ S.pick = true; renderWho(); return; }
     if (a === "in") await startBath(mid, false);
     else if (a === "out") await endBath(mid);
     else if (a === "w") await toggleWater(mid);
@@ -467,7 +477,7 @@ $("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc
 
 /* ---------- Démarrage ---------- */
 { const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");
-  if (k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} if (!p.get("user")) try { history.replaceState(null, "", location.pathname); } catch(e){} } }
+  if (k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} } }
 render();
 const fallback = () => { if (store) return; const sc = syncCfg(); if (sc){ store = sheetStore(sc.url, sc.k); } else { store = localStore(); runHash(); } };
 if (window.claude && typeof window.claude.use === "function"){
