@@ -247,7 +247,7 @@ function sheetStore(url, key){
   };
   const pull = async () => {
     if (pending) return;
-    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); const st = await r.json(); S.offline = false; if (!pending && take(st)) show(d); }
+    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); let st; try { st = await r.json(); } catch(e){ note("Le serveur familial répond, mais pas encore avec les données (déploiement en cours ou mal réglé)."); return; } S.offline = false; if (!pending && take(st)) show(d); }
     catch(e){ S.offline = true; note("Hors ligne : affichage des dernières données connues."); }
   };
   const send = o => { applyOp(d, o); show(d); pending++;

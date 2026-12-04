@@ -1,0 +1,11 @@
+// Serveur familial « suivi-douches » (Cloudflare Workers Builds, dossier racine du dépôt).
+// Même réglage que worker/wrangler.jsonc : il sert si Cloudflare déploie depuis la racine.
+// Secret à ajouter une fois : CLE_FAMILLE (Settings › Variables and Secrets › Type « Secret »).
+{
+  "name": "suivi-douches",
+  "main": "worker/douches.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": { "bindings": [{ "name": "MAISON", "class_name": "Maison" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Maison"] }],
+  "observability": { "enabled": true }
+}
