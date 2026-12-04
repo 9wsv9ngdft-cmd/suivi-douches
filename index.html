@@ -136,6 +136,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 .mrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
 .mrow input[type=color]{padding:4px;width:44px}
 .lk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.steps{margin:6px 0;padding-left:20px}.steps li{margin:4px 0}
 .lk code{font-size:13px;overflow-wrap:anywhere;color:var(--mute)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
@@ -157,15 +158,15 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
     </div>
     <div class="card">
       <div id="syncBox">
-      <h3>Partage familial</h3>
-      <p class="mute small" style="margin-top:0">Entre la clé familiale, puis envoie le lien d'installation à chacun : il l'ouvre une fois, et c'est branché.</p>
-      <div class="fld"><label for="sKey">Clé familiale</label><input id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <details><summary><b>Serveur familial (avancé)</b></summary>
+      <p class="mute small">Tout est déjà branché. Ne remplis la clé que si tu as ajouté le secret CLE_FAMILLE dans Cloudflare.</p>
+      <div class="fld"><label for="sKey">Clé familiale (facultative)</label><input id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <details class="small"><summary class="mute">Adresse du serveur</summary><div class="fld" style="margin-top:6px"><input id="sUrl" autocomplete="off" aria-label="Adresse du serveur"></div></details>
       <div class="btns"><button class="pri" id="sCon" type="button">Connecter</button><button id="sLink" type="button">Copier le lien d'installation</button><button class="dan" id="sOff" type="button">Déconnecter</button></div>
       <p class="mute small" id="syncSt"></p>
-      </div>
+      </details></div>
       <h3 style="margin-top:22px">Cartes NFC (Raccourcis iPhone)</h3>
-      <p class="mute small" style="margin-top:0">Comme pour Wouaf : Raccourcis → Automatisation → <b>+</b> → NFC → Scanner la carte → Exécuter immédiatement → action « Ouvrir les URL » avec le lien ci-dessous.</p>
+      <p class="mute small" style="margin-top:0">Une seule carte pour toute la famille, collée près de la porte. Chacun fait ce réglage une fois sur son iPhone : le badge enregistre la douche sans ouvrir l'appli.</p>
       <div id="links"></div>
       <h3 style="margin-top:22px">Données</h3>
       <div class="btns"><button id="cpCsv" type="button">Copier en CSV</button><button id="cpJson" type="button">Copier en JSON</button><button id="demo" type="button">Charger un exemple</button></div>
@@ -180,7 +181,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
 const LS = "suiviDouches.v1";
-const DEF = {flow:10, deduct:3, cost:0.01, members:[{id:"papa",name:"Papa",color:"#0a5f8a"},{id:"maman",name:"Maman",color:"#e8553a"}]};
+const DEF = {flow:10, deduct:3, cost:0.01, members:[]};
 const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
 const S = {cfg:null, sess:[], act:{}, ready:false, mode:"…", period:7, ro:false};
 const $ = id => document.getElementById(id);
@@ -326,9 +327,10 @@ addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash();
 /* ---------- Rendu ---------- */
 function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
 function renderWho(){
+  if ($("whoami").contains(document.activeElement)) return;
   const c = cfg(), me = c.members.find(m => m.id === moi());
   $("whoami").innerHTML = me && !S.pick ? `<p class="small mute" style="margin:-6px 0 12px">Ce téléphone est à <b style="color:var(--ink)">${esc(me.name)}</b> · <button type="button" data-a="pick" style="min-height:32px;font-size:13px;padding:0 10px">changer</button></p>`
-    : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">À faire une seule fois : la carte NFC saura alors qui badge.</p><div class="btns">${c.members.map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div></div>`;
+    : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, la carte NFC saura qui badge.</p><div class="btns">${c.members.map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input id="meNew" placeholder="${c.members.length ? "Ou un autre prénom" : "Ton prénom"}" aria-label="Ton prénom" autocomplete="given-name"><button class="pri" type="button" data-a="meAdd">C'est moi</button></div></div>`;
 }
 function renderLive(){
   const now = Date.now(), c = cfg(); renderWho();
@@ -338,7 +340,7 @@ function renderLive(){
     if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div><div class="row"><button class="go" data-a="in" data-m="${esc(m.id)}" type="button">Entrer</button></div></div>`; }
     const w = water(a, now);
     return `<div class="mem on"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="t" data-tick="${esc(m.id)}">${fmtD(now-a.start)}</div><div class="small mute" data-sub="${esc(m.id)}">${a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain"} · ${fmtL(w.l)}</div><div class="row"><button class="water" data-a="w" data-m="${esc(m.id)}" type="button">${a.waterStart ? "Couper l'eau" : "Ouvrir l'eau"}</button><button class="go" data-a="out" data-m="${esc(m.id)}" type="button">Sortir</button></div><div class="row"><button data-a="ns" data-m="${esc(m.id)}" type="button">${a.noShower ? "Finalement, douche" : "Pas de douche"}</button><button data-a="x" data-m="${esc(m.id)}" type="button">Annuler</button></div></div>`;
-  }).join("") || `<div class="empty">Ajoute les membres de la famille dans les réglages.</div>`;
+  }).join("") || `<div class="empty">Les prénoms apparaissent ici dès le premier badge.</div>`;
   renderTank(now);
 }
 function renderTank(now){
@@ -415,8 +417,9 @@ function renderSet(){
   $("syncBox").hidden = S.mode === "partagé";
   const sc = syncCfg(); if (document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc ? sc.url : SERVEUR; $("sKey").value = sc ? sc.k : ""; }
   $("syncSt").textContent = S.mode === "sheet" ? (S.synced ? "Connecté · dernière synchro " + new Date(S.synced).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "Connexion…") : "Pas connecté : les données restent sur ce téléphone.";
-  const host = location.host + location.pathname, w1 = "webapp://" + host + "#sdb", w2 = "webapp://" + host + "#douche";
-  $("links").innerHTML = `<div class="lk"><div><b>Carte de la porte</b> <span class="mute small">(entrée / sortie)</span><br><code>${esc(w1)}</code></div><button data-cp="${esc(w1)}" type="button">Copier</button></div><div class="lk"><div><b>Carte de la douche</b> <span class="mute small">(optionnelle : eau ouverte / coupée)</span><br><code>${esc(w2)}</code></div><button data-cp="${esc(w2)}" type="button">Copier</button></div><p class="mute small">Le même lien pour tout le monde : l'appli sait qui badge grâce au choix « Ce téléphone est à… ». Le lien <code>webapp://</code> ouvre l'appli de l'écran d'accueil (comme pour Wouaf).</p>`;
+  const me = c.members.find(m => m.id === moi()), sc2 = syncCfg(), kq = sc2 && sc2.k ? "&k=" + encodeURIComponent(sc2.k) : "";
+  const srv = (sc2 && sc2.url) || SERVEUR, l1 = me ? srv + "/badge?qui=" + encodeURIComponent(me.name) + kq : "", l2 = me ? l1 + "&eau=1" : "";
+  $("links").innerHTML = !me ? `<p class="mute">Choisis d'abord, en haut de l'appli, à qui est ce téléphone.</p>` : `<ol class="steps"><li><b>Raccourcis</b> → <b>Automatisation</b> → <b>+</b> → <b>NFC</b> → <b>Scanner</b> la carte → <b>Exécuter immédiatement</b>.</li><li>Ajoute l'action <b>Obtenir le contenu de l'URL</b> et colle ce lien :</li></ol><div class="lk"><div><b>Carte de la porte · ${esc(me.name)}</b><br><code>${esc(l1)}</code></div><button data-cp="${esc(l1)}" type="button">Copier</button></div><ol class="steps" start="3"><li>Ajoute l'action <b>Afficher la notification</b> avec « Contenu de l'URL ». C'est tout : badge en entrant, badge en sortant, le résumé s'affiche.</li></ol><details class="small"><summary class="mute">Carte de la douche (optionnelle, mesure exacte de l'eau)</summary><div class="lk"><div><code>${esc(l2)}</code></div><button data-cp="${esc(l2)}" type="button">Copier</button></div></details>`;
 }
 function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
 setInterval(tick, 1000);
@@ -443,7 +446,10 @@ document.addEventListener("click", async e => {
   const a = b.dataset.a, mid = b.dataset.m;
   try {
     if (b.dataset.cp){ try { await navigator.clipboard.writeText(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
-    if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; render(); toast("Ce téléphone est à " + mem(mid).name); return; }
+    if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Ce téléphone est à " + mem(mid).name); return; }
+    if (a === "meAdd"){ const n = ($("meNew").value || "").trim(); if (!n) return toast("Écris ton prénom"); const c = cfg(); let m = c.members.find(x => x.name.toLowerCase() === n.toLowerCase());
+      if (!m){ let id = slug(n), k = 2; while (c.members.some(x => x.id === id)) id = slug(n) + "-" + k++; m = {id, name:n, color:COLORS[c.members.length % COLORS.length]}; await store.setCfg(Object.assign({}, c, {members:[...c.members, m]})); }
+      try { localStorage.setItem(ME, m.id); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Bienvenue " + m.name + " ! Va dans Réglages pour la carte NFC."); return; }
     if (a === "pick"){ S.pick = true; renderWho(); return; }
     if (a === "in") await startBath(mid, false);
     else if (a === "out") await endBath(mid);
@@ -471,15 +477,15 @@ $("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target
 $("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; await store.delMany(S.sess.map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
 
 /* ---------- Synchro ---------- */
-$("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url) || !k) return toast("Entre la clé familiale"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
+$("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url)) return toast("Adresse invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
 $("sOff").addEventListener("click", e => { if (!confirm2("off", e.target, "Confirmer")) return; try { localStorage.removeItem(SYNC); } catch(err){} location.reload(); });
-$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Entre d'abord la clé familiale"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
+$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Rien à partager : l'adresse de l'appli suffit"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
 
 /* ---------- Démarrage ---------- */
 { const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");
   if (k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} } }
 render();
-const fallback = () => { if (store) return; const sc = syncCfg(); if (sc){ store = sheetStore(sc.url, sc.k); } else { store = localStore(); runHash(); } };
+const fallback = () => { if (store) return; const sc = syncCfg() || {url:SERVEUR, k:""}; store = sheetStore(sc.url, sc.k); };
 if (window.claude && typeof window.claude.use === "function"){
   window.claude.use("db").then(db => { if (store) return; if (db){ store = dbStore(db); } else fallback(); }).catch(fallback);
 } else fallback();

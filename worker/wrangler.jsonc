@@ -1,6 +1,6 @@
 // Réglages du serveur « suivi-douches », installé automatiquement depuis GitHub
 // (Cloudflare › Workers & Pages › Import a repository, dossier racine « worker »).
-// Secret à ajouter une fois : CLE_FAMILLE (Settings › Variables and Secrets › Type « Secret »).
+// Clé facultative : secret CLE_FAMILLE (sans elle, pas de clé à taper).
 {
   "name": "suivi-douches",
   "main": "douches.js",
