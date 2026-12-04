@@ -1,4 +1,4 @@
-// Suivi Douches : le serveur familial (Worker Cloudflare).
+// Suivi Douches : le serveur familial (Worker Cloudflare). Version 2 : badge NFC sans clé.
 // Installé automatiquement depuis GitHub (Cloudflare › Worker › Settings › Build, dossier racine « worker »).
 // Clé facultative : variable secrète « CLE_FAMILLE ». Sans elle, le serveur est ouvert (seuls des prénoms et des durées).
 // Badge NFC : GET /badge?qui=Prénom (porte) ou /badge?qui=Prénom&eau=1 (douche) → répond une phrase pour la notification.
