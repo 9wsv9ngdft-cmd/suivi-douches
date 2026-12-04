@@ -182,7 +182,7 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
-const APP_VERSION = "2026-12-04.162007";
+const APP_VERSION = "2026-12-04.162121";
 const LS = "suiviDouches.v1";
 const DEF = {flow:10, deduct:3, cost:0.01, members:[]};
 const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
@@ -241,7 +241,21 @@ function opsOn(send){
   };
 }
 function memDoc(key){ let d = {cfg:null, sess:[], act:{}}; try { d = Object.assign(d, JSON.parse(localStorage.getItem(key) || "{}")); } catch(e){} return d; }
-function show(d){ S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b) => b.start - a.start); S.act = Object.assign({}, d.act); render(); }
+function show(d){ S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b) => b.start - a.start); S.act = Object.assign({}, d.act); render(); setTimeout(autoClaim, 0); }
+/* Comme Wouaf : l'appli sait qui tu es (prénom choisi ici). Un iPhone inconnu vient de badger (< 15 min) → c'est le mien. */
+const CLAIM_MS = 15 * 60000;
+let claiming = false;
+async function autoClaim(){
+  if (claiming || !store || !store.merge || !S.ready || document.hidden) return;
+  const c = cfg(), me = c.members.find(m => m.id === moi());
+  if (!me || me.dev) return;
+  const now = Date.now(), cand = c.members.filter(m => m.auto && m.id !== me.id && now - (m.at || 0) < CLAIM_MS);
+  if (cand.length !== 1) return;
+  claiming = true;
+  try { await store.merge(cand[0].id, me.id); toast("📱 C'est noté : ton iPhone est relié à " + me.name + " 👍"); } catch(e){}
+  claiming = false;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(autoClaim, 300); });
 function localStore(){
   const d = memDoc(LS);
   S.mode = "local"; S.ready = true; show(d);
@@ -339,11 +353,11 @@ function renderWho(){
   if ($("whoami").contains(document.activeElement)) return;
   const c = cfg(), me = c.members.find(m => m.id === moi());
   $("whoami").innerHTML = me && !S.pick ? `<p class="small mute" style="margin:-6px 0 12px">Ce téléphone est à <b style="color:var(--ink)">${esc(me.name)}</b> · <button type="button" data-a="pick" style="min-height:32px;font-size:13px;padding:0 10px">changer</button></p>`
-    : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, la carte NFC saura qui badge.</p><div class="btns">${c.members.map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input id="meNew" placeholder="${c.members.length ? "Ou un autre prénom" : "Ton prénom"}" aria-label="Ton prénom" autocomplete="given-name"><button class="pri" type="button" data-a="meAdd">C'est moi</button></div></div>`;
+    : `<div class="card" style="border:2px solid var(--aqua);margin-bottom:14px"><b>Ce téléphone est à qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, la carte NFC saura qui badge.</p><div class="btns">${c.members.filter(m => !m.auto).map(m => `<button type="button" data-a="me" data-m="${esc(m.id)}"><span class="dot" style="display:inline-block;background:${esc(m.color)};margin-right:6px"></span>${esc(m.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input id="meNew" placeholder="${c.members.length ? "Ou un autre prénom" : "Ton prénom"}" aria-label="Ton prénom" autocomplete="given-name"><button class="pri" type="button" data-a="meAdd">C'est moi</button></div></div>`;
 }
 function renderDevAsk(){
   const c = cfg(), box = $("devAsk"); if (box.contains(document.activeElement)) return;
-  const un = c.members.filter(m => m.dev && (m.auto || m.name === m.dev)), known = c.members.filter(m => !un.includes(m));
+  const un = c.members.filter(m => m.dev && (m.auto || m.name === m.dev) && !(m.at && Date.now() - m.at < CLAIM_MS)), known = c.members.filter(m => !(m.dev && (m.auto || m.name === m.dev)));
   box.innerHTML = un.map(u => `<div class="card" style="border:2px solid var(--warn);margin-bottom:12px"><b>📱 L'iPhone « ${esc(u.dev)} » a badgé. C'est qui ?</b><p class="mute small" style="margin:4px 0 10px">Une seule fois : ensuite, il sera reconnu tout seul.</p><div class="btns">${known.map(k => `<button type="button" data-a="link" data-f="${esc(u.id)}" data-m="${esc(k.id)}"><span class="dot" style="display:inline-block;background:${esc(k.color)};margin-right:6px"></span>${esc(k.name)}</button>`).join("")}</div><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:10px 0 0"><input data-ren="${esc(u.id)}" placeholder="${known.length ? "Ou un autre prénom" : "Son prénom"}" aria-label="Prénom"><button class="pri" type="button" data-a="linkNew" data-f="${esc(u.id)}">OK</button></div></div>`).join("");
 }
 function renderLive(){
@@ -462,10 +476,10 @@ document.addEventListener("click", async e => {
   const a = b.dataset.a, mid = b.dataset.m;
   try {
     if (b.dataset.cp){ try { await navigator.clipboard.writeText(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
-    if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Ce téléphone est à " + mem(mid).name); return; }
+    if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Ce téléphone est à " + mem(mid).name); setTimeout(autoClaim, 300); return; }
     if (a === "meAdd"){ const n = ($("meNew").value || "").trim(); if (!n) return toast("Écris ton prénom"); const c = cfg(); let m = c.members.find(x => x.name.toLowerCase() === n.toLowerCase());
       if (!m){ let id = slug(n), k = 2; while (c.members.some(x => x.id === id)) id = slug(n) + "-" + k++; m = {id, name:n, color:COLORS[c.members.length % COLORS.length]}; await store.setCfg(Object.assign({}, c, {members:[...c.members, m]})); }
-      try { localStorage.setItem(ME, m.id); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Bienvenue " + m.name + " ! Va dans Réglages pour la carte NFC."); return; }
+      try { localStorage.setItem(ME, m.id); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Bienvenue " + m.name + " ! Va dans Réglages pour la carte NFC."); setTimeout(autoClaim, 300); return; }
     if (a === "link"){ document.activeElement.blur(); await store.merge(b.dataset.f, mid); renderDevAsk(); toast("C'est noté : cet iPhone est à " + mem(mid).name); return; }
     if (a === "linkNew"){ const inp = document.querySelector(`[data-ren="${CSS.escape(b.dataset.f)}"]`), n = (inp && inp.value || "").trim(); if (!n) return toast("Écris le prénom");
       const c = cfg(), ex = c.members.find(x => x.name.toLowerCase() === n.toLowerCase() && x.id !== b.dataset.f);
