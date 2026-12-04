@@ -155,7 +155,15 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
       <div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><input id="newM" placeholder="Prénom" aria-label="Nouveau membre"><button id="addM" type="button">Ajouter</button></div>
     </div>
     <div class="card">
-      <h3>Cartes NFC (Raccourcis iPhone)</h3>
+      <div id="syncBox">
+      <h3>Partage familial (Google Sheet)</h3>
+      <p class="mute small" style="margin-top:0">Colle l'adresse de l'Apps Script et la clé. Ensuite, envoie le lien d'installation à chacun : il l'ouvre une fois, et c'est branché.</p>
+      <div class="fld"><label for="sUrl">Adresse de l'Apps Script</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></div>
+      <div class="fld"><label for="sKey">Clé</label><input id="sKey" autocomplete="off"></div>
+      <div class="btns"><button class="pri" id="sCon" type="button">Connecter</button><button id="sLink" type="button">Copier le lien d'installation</button><button class="dan" id="sOff" type="button">Déconnecter</button></div>
+      <p class="mute small" id="syncSt"></p>
+      </div>
+      <h3 style="margin-top:22px">Cartes NFC (Raccourcis iPhone)</h3>
       <p class="mute small" style="margin-top:0">Raccourcis → Automatisation → NFC → scanner la carte → action « Ouvrir les URL » avec le lien de la personne. La carte <b>Porte</b> suffit ; la carte <b>Douche</b> (optionnelle) mesure l'eau pour de vrai.</p>
       <div id="links"></div>
       <h3 style="margin-top:22px">Données</h3>
@@ -198,20 +206,59 @@ function water(a, now){
   return {ms, l:ms/60000*c.flow, mode:"estimée"};
 }
 
-/* ---------- Stockage : base partagée Claude, sinon localStorage ---------- */
+/* ---------- Stockage : base Claude, Google Sheet familial, sinon cet appareil ---------- */
 let store;
-function localStore(){
-  let d = {cfg:null, sess:[], act:{}};
-  try { d = Object.assign(d, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
-  const save = () => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch(e){} sync(); };
-  const sync = () => { S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b)=>b.start-a.start); S.act = Object.assign({}, d.act); render(); };
-  S.mode = "local"; S.ready = true; sync();
+const SYNC = LS + ".sync";
+const newId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+function applyOp(d, o){
+  if (o.op === "setCfg") d.cfg = o.cfg;
+  else if (o.op === "add") d.sess.push(o.s);
+  else if (o.op === "addMany") d.sess.push(...o.list);
+  else if (o.op === "del" || o.op === "delMany"){ const ids = new Set(o.ids || [o.id]); d.sess = d.sess.filter(s => !ids.has(s.id)); }
+  else if (o.op === "setAct"){ if (o.a) d.act[o.mid] = o.a; else delete d.act[o.mid]; }
+}
+function opsOn(send){
+  const tag = s => Object.assign({id:newId(), name:mem(s.who).name}, s);
   return {
-    setCfg: async c => { d.cfg = c; save(); },
-    addSess: async s => { s.id = s.id || "s"+Date.now()+Math.random().toString(36).slice(2,6); d.sess.push(s); save(); },
-    delSess: async id => { d.sess = d.sess.filter(s => s.id !== id); save(); },
-    setAct: async (mid, a) => { if (a) d.act[mid] = a; else delete d.act[mid]; save(); }
+    setCfg: c => send({op:"setCfg", cfg:c}),
+    addSess: s => send({op:"add", s:tag(s)}),
+    addMany: l => send({op:"addMany", list:l.map(tag)}),
+    delSess: id => send({op:"del", id}),
+    delMany: ids => send({op:"delMany", ids}),
+    setAct: (mid, a) => send({op:"setAct", mid, a})
   };
+}
+function memDoc(key){ let d = {cfg:null, sess:[], act:{}}; try { d = Object.assign(d, JSON.parse(localStorage.getItem(key) || "{}")); } catch(e){} return d; }
+function show(d){ S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b) => b.start - a.start); S.act = Object.assign({}, d.act); render(); }
+function localStore(){
+  const d = memDoc(LS);
+  S.mode = "local"; S.ready = true; show(d);
+  return opsOn(async o => { applyOp(d, o); try { localStorage.setItem(LS, JSON.stringify(d)); } catch(e){} show(d); });
+}
+function sheetStore(url, key){
+  let d = memDoc(LS + ".cache"), pending = 0, q = Promise.resolve();
+  S.mode = "sheet";
+  const take = st => {
+    if (!st || st.error){ note(st && st.error === "cle" ? "Clé de synchronisation refusée : vérifie-la dans les réglages." : "Le Google Sheet ne répond pas correctement."); return false; }
+    d = {cfg:st.cfg || null, sess:st.sess || [], act:st.act || {}};
+    try { localStorage.setItem(LS + ".cache", JSON.stringify(d)); } catch(e){}
+    S.synced = Date.now(); S.msg = ""; return true;
+  };
+  const pull = async () => {
+    if (pending) return;
+    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); const st = await r.json(); if (!pending && take(st)) show(d); }
+    catch(e){ S.offline = true; note("Hors ligne : affichage des dernières données connues."); }
+  };
+  const send = o => { applyOp(d, o); show(d); pending++;
+    q = q.then(async () => {
+      try { const r = await fetch(url, {method:"POST", body:JSON.stringify({k:key, op:o})}); const st = await r.json(); pending--; if (take(st) && !pending) show(d); }
+      catch(e){ pending--; toast("Pas de réseau : modification non enregistrée, réessaie."); pull(); }
+    }); return q; };
+  show(d);
+  pull().then(() => { S.ready = true; render(); runHash(); });
+  setInterval(() => { if (document.visibilityState === "visible") pull(); }, 8000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+  return opsOn(send);
 }
 function dbStore(db){
   S.mode = "partagé";
@@ -222,15 +269,15 @@ function dbStore(db){
   db.doc("config/main").onSnapshot(s => { S.cfg = s.exists ? s.data() : null; if (!s.metadata.fromCache) done("c"); render(); }, err);
   db.collection("sessions").orderBy("start","desc").limit(1000).onSnapshot(q => { S.sess = q.docs.map(d => Object.assign({id:d.id}, d.data())); if (!q.metadata.fromCache) done("s"); render(); }, err);
   db.collection("active").onSnapshot(q => { const a = {}; q.docs.forEach(d => a[d.id] = d.data()); S.act = a; if (!q.metadata.fromCache) done("a"); render(); }, err);
-  const w = async (p, f) => { try { await f(); } catch(e){ if (e && e.code === "invalid_argument") { S.ro = true; toast("Tu peux consulter, mais pas modifier : demande l'accès Contributeur."); } else if (e && e.code === "quota_exceeded") toast("Base pleine : efface d'anciennes données."); else toast("Échec de l'enregistrement, réessaie."); render(); throw e; } };
-  return {
-    setCfg: c => w(0, () => db.doc("config/main").set(c)),
-    addSess: s => w(0, () => db.collection("sessions").doc().set(s)),
-    delSess: id => w(0, () => db.doc("sessions/"+id).delete()),
-    setAct: (mid, a) => w(0, () => a ? db.doc("active/"+mid).set(a) : db.doc("active/"+mid).delete())
-  };
+  const w = async f => { try { await f(); } catch(e){ if (e && e.code === "invalid_argument") toast("Tu peux consulter, mais pas modifier : demande l'accès Contributeur."); else if (e && e.code === "quota_exceeded") toast("Base pleine : efface d'anciennes données."); else toast("Échec de l'enregistrement, réessaie."); throw e; } };
+  return opsOn(async o => {
+    if (o.op === "setCfg") return w(() => db.doc("config/main").set(o.cfg));
+    if (o.op === "setAct") return w(() => o.a ? db.doc("active/"+o.mid).set(o.a) : db.doc("active/"+o.mid).delete());
+    if (o.op === "add" || o.op === "addMany"){ for (const s of o.list || [o.s]){ const {id, ...rest} = s; await w(() => db.doc("sessions/"+id).set(rest)); } return; }
+    for (const id of o.ids || [o.id]) await w(() => db.doc("sessions/"+id).delete());
+  });
 }
-function note(t){ $("note").textContent = t; }
+function note(t){ S.msg = t; $("note").textContent = t; }
 
 /* ---------- Actions ---------- */
 async function startBath(mid, withWater){
@@ -276,7 +323,7 @@ addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash();
 function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
 function renderLive(){
   const now = Date.now(), c = cfg();
-  $("note").textContent = !S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil." : "Données partagées entre tous les téléphones de la famille.";
+  $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Branche le Google Sheet dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le Google Sheet de la famille." : "Données partagées entre tous les téléphones de la famille.");
   $("mems").innerHTML = c.members.map(m => {
     const a = S.act[m.id];
     if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div><div class="row"><button class="go" data-a="in" data-m="${esc(m.id)}" type="button">Entrer</button></div></div>`; }
@@ -347,14 +394,19 @@ function renderHist(){
   if (!S.sess.length){ $("hist").innerHTML = `<div class="empty"><p>Aucun passage enregistré pour l'instant.</p><button class="pri" data-a="demo" type="button">Voir avec un exemple</button></div>`; return; }
   $("hist").innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Quand</th><th>Qui</th><th class="n">Salle de bain</th><th class="n">Eau</th><th class="n">Litres</th><th class="n">Coût</th><th></th></tr></thead><tbody>${S.sess.slice(0,histN).map(s => `<tr><td class="nw">${new Date(s.start).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${s.demo ? ' <span class="mute small">(exemple)</span>' : ""}</td><td><span class="dot" style="display:inline-block;background:${esc(mem(s.who).color)}"></span> ${esc(mem(s.who).name)}</td><td class="n">${mins(s.bathMs)}</td><td class="n">${s.mode === "aucune" ? "pas de douche" : mins(s.waterMs) + " " + esc(s.mode)}</td><td class="n"><b style="color:${lvl(s.liters)}">${fmtL(s.liters)}</b></td><td class="n">${fmtE(s.cost)}</td><td class="n"><button data-a="del" data-id="${esc(s.id)}" type="button">Supprimer</button></td></tr>`).join("")}</tbody></table></div>${S.sess.length > histN ? '<p><button data-a="more" type="button">Afficher plus</button></p>' : ""}`;
 }
-function base(){ if (APP_URL && S.mode !== "local") return APP_URL; return location.origin + location.pathname; }
+function base(){ if (APP_URL && S.mode === "partagé") return APP_URL; return location.origin + location.pathname; }
+function syncCfg(){ try { return JSON.parse(localStorage.getItem(SYNC) || "null"); } catch(e){ return null; } }
+function qlink(extra){ const sc = syncCfg(), p = new URLSearchParams(extra); if (S.mode === "sheet" && sc){ p.set("sync", sc.url); p.set("k", sc.k); } return base() + "?" + p.toString(); }
 let setDirty = false;
 function renderSet(){
   const c = cfg();
   if (!setDirty){ $("sFlow").value = c.flow; $("sDed").value = c.deduct; $("sCost").value = c.cost; }
-  $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
-  const local = S.mode === "local";
-  $("links").innerHTML = c.members.map(m => { const u1 = local ? base()+"?user="+encodeURIComponent(m.id)+"&action=toggle" : base()+"#sdb-"+m.id, u2 = local ? base()+"?user="+encodeURIComponent(m.id)+"&action=water" : base()+"#douche-"+m.id;
+  if (!$("mlist").contains(document.activeElement)) $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
+  const q = S.mode !== "partagé";
+  $("syncBox").hidden = S.mode === "partagé";
+  const sc = syncCfg(); if (sc && document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc.url; $("sKey").value = sc.k; }
+  $("syncSt").textContent = S.mode === "sheet" ? (S.synced ? "Connecté · dernière synchro " + new Date(S.synced).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "Connexion…") : "Pas connecté : les données restent sur ce téléphone.";
+  $("links").innerHTML = c.members.map(m => { const u1 = q ? qlink({user:m.id, action:"toggle"}) : base()+"#sdb-"+m.id, u2 = q ? qlink({user:m.id, action:"water"}) : base()+"#douche-"+m.id;
     return `<div class="lk"><div><b>${esc(m.name)} · Porte</b><br><code>${esc(u1)}</code></div><button data-cp="${esc(u1)}" type="button">Copier</button></div><div class="lk"><div><b>${esc(m.name)} · Douche</b> <span class="mute small">optionnel</span><br><code>${esc(u2)}</code></div><button data-cp="${esc(u2)}" type="button">Copier</button></div>`; }).join("");
 }
 function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
@@ -366,10 +418,11 @@ async function loadDemo(){
   if (ms.length < 3){ ms = [{id:"papa",name:"Papa",color:COLORS[0]},{id:"maman",name:"Maman",color:COLORS[1]},{id:"lea",name:"Léa",color:COLORS[2]},{id:"hugo",name:"Hugo",color:COLORS[3]}]; await store.setCfg(Object.assign({}, c, {members:ms})); }
   const t0 = new Date(); t0.setHours(0,0,0,0); let r = 7;
   const rnd = () => (r = (r*9301+49297) % 233280) / 233280;
-  toast("Chargement de l'exemple…");
+  toast("Chargement de l'exemple…"); const list = [];
   for (let d = 9; d >= 1; d--) for (const m of ms){ if (rnd() < .25) continue;
     const start = t0.getTime() - d*86400000 + (rnd() < .6 ? 6.5 + rnd()*2 : 19 + rnd()*3)*3600000, bath = (8 + rnd()*16)*60000, noS = rnd() < .12, wms = noS ? 0 : Math.min(bath - 3*60000, (3.5 + rnd()*6)*60000), l = wms/60000*c.flow, meas = rnd() < .5;
-    await store.addSess({who:m.id, start:Math.round(start), end:Math.round(start+bath), bathMs:Math.round(bath), waterMs:Math.round(wms), mode:noS ? "aucune" : meas ? "mesurée" : "estimée", liters:Math.round(l*10)/10, cost:Math.round(l*c.cost*100)/100, demo:true}); }
+    list.push({who:m.id, start:Math.round(start), end:Math.round(start+bath), bathMs:Math.round(bath), waterMs:Math.round(wms), mode:noS ? "aucune" : meas ? "mesurée" : "estimée", liters:Math.round(l*10)/10, cost:Math.round(l*c.cost*100)/100, demo:true}); }
+  await store.addMany(list);
   toast("Exemple chargé — efface-le dans les réglages quand tu veux");
 }
 
@@ -403,12 +456,19 @@ const csv = () => "date;personne;salle_de_bain_min;eau_min;mode;litres;cout_eur\
 const out = async txt => { $("out").hidden = false; $("out").value = txt; try { await navigator.clipboard.writeText(txt); toast("Copié dans le presse-papiers"); } catch(e){ $("out").select(); toast("Texte affiché ci-dessous, copie-le à la main"); } };
 $("cpCsv").addEventListener("click", () => out(csv()));
 $("cpJson").addEventListener("click", () => out(JSON.stringify({reglages:cfg(), passages:S.sess}, null, 1)));
-$("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target, "Confirmer")) return; for (const s of S.sess.filter(s => s.demo)) await store.delSess(s.id).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
-$("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; for (const s of S.sess.slice()) await store.delSess(s.id).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
+$("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target, "Confirmer")) return; await store.delMany(S.sess.filter(s => s.demo).map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
+$("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; await store.delMany(S.sess.map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
+
+/* ---------- Synchro ---------- */
+$("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim(), k = $("sKey").value.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) || !k) return toast("Adresse ou clé invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
+$("sOff").addEventListener("click", e => { if (!confirm2("off", e.target, "Confirmer")) return; try { localStorage.removeItem(SYNC); } catch(err){} location.reload(); });
+$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Connecte d'abord le Google Sheet"); const u = base() + "?" + new URLSearchParams({sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
 
 /* ---------- Démarrage ---------- */
+{ const p = new URLSearchParams(location.search); const u = p.get("sync"), k = p.get("k");
+  if (u && k && /^https:\/\/script\.google(usercontent)?\.com\//.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} if (!p.get("user")) try { history.replaceState(null, "", location.pathname); } catch(e){} } }
 render();
-const fallback = () => { if (!store){ store = localStore(); runHash(); } };
+const fallback = () => { if (store) return; const sc = syncCfg(); if (sc){ store = sheetStore(sc.url, sc.k); } else { store = localStore(); runHash(); } };
 if (window.claude && typeof window.claude.use === "function"){
   window.claude.use("db").then(db => { if (store) return; if (db){ store = dbStore(db); } else fallback(); }).catch(fallback);
 } else fallback();
