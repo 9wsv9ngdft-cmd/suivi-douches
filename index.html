@@ -107,7 +107,7 @@ input{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--l
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
-    <div class="card"><div class="chh"><h3 id="chT">Litres par jour</h3><div class="seg sm" role="group" aria-label="Que montrer"><button type="button" data-mt="l" aria-pressed="true">💧 Litres</button><button type="button" data-mt="bath" aria-pressed="false">🚪 Salle de bain</button><button type="button" data-mt="water" aria-pressed="false">🚿 Sous l'eau</button></div></div><div class="fig" id="chart"><svg id="chartSvg" role="img" aria-label="Litres par jour et par personne"></svg></div><div class="legend" id="leg"></div><p class="mute small" id="chNote" style="margin:8px 0 0" hidden>Sous l'eau : mesuré avec « Dis Siri, douche », sinon estimé (salle de bain moins le forfait).</p></div>
+    <div class="card"><div class="chh"><h3 id="chT">Litres par jour</h3><div class="seg sm" role="group" aria-label="Que montrer"><button type="button" data-mt="l" aria-pressed="true">💧 Litres</button><button type="button" data-mt="bath" aria-pressed="false">🚪 Salle de bain</button><button type="button" data-mt="water" aria-pressed="false">🚿 Sous l'eau</button></div></div><div class="fig" id="chart"><svg id="chartSvg" role="img" aria-label="Litres par jour et par personne"></svg></div><div class="legend" id="leg"></div><p class="mute small" id="chNote" style="margin:8px 0 0" hidden>Sous l'eau : mesuré si on dit « Dis Siri, douche » en ouvrant l'eau, puis encore « Dis Siri, douche » en la coupant (autant de fois qu'on veut). Sinon, estimé : temps dans la salle de bain moins le forfait.</p></div>
     <div class="card"><h3>Qui consomme combien ?</h3><div id="ppl"></div></div>
   </div>
   <div class="grid2" style="margin-top:16px">
@@ -222,7 +222,7 @@ select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
-const APP_VERSION = "2026-12-05.125424";
+const APP_VERSION = "2026-12-05.125520";
 const LS = "suiviDouches.v1";
 const DEF_REM = [{id:"r1",t:"💡 Éteindre la lumière",on:true},{id:"r2",t:"🧺 Étendre sa serviette",on:true},{id:"r3",t:"🪟 Ouvrir la fenêtre pour aérer",on:true},{id:"r4",t:"🌡️ Éteindre le chauffage",on:true},{id:"r5",t:"🧹 Enlever les cheveux et rincer la douche",on:true}];
 const DEF = {flow:10, deduct:3, cost:0.01, orange:50, red:80, members:[]};
