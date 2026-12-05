@@ -71,7 +71,7 @@ input{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--l
   <div class="live">
     <div>
       <h2>Qui est dans la salle de bain ?</h2>
-      <p class="mute" style="margin:6px 0 14px">Scanne la carte NFC de la porte en entrant et en sortant, ou appuie ici.</p>
+      <p class="mute" style="margin:6px 0 14px">Badge la carte NFC de la porte en entrant et en sortant. « Dis Siri, douche » pour l'eau.</p>
       <div id="devAsk"></div>
       <div id="whoami"></div>
       <div class="mems" id="mems"></div>
@@ -144,15 +144,37 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;transition:transform .3s;z-index:9;max-width:92vw}
 #toast.s{transform:translateX(-50%) translateY(0)}
+body:not(.sup) .adm{display:none!important}
+body.sup .admnote{display:none}
+.admnote{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--mute)}
+.supbox{border:2px solid var(--blue)}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rrow input[type=checkbox],.chk input{width:22px;height:22px;min-height:0;accent-color:var(--blue)}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+#deb{position:fixed;inset:0;background:rgba(5,20,30,.72);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+#deb.o{display:flex}
+#deb .m{background:var(--panel);border-radius:24px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+#deb .hero{background:radial-gradient(circle at 50% 35%,#103a52,#04131c);color:#fff;text-align:center;padding:16px 16px 14px;position:relative}
+#deb canvas{width:100%;height:180px;display:block}
+#deb .tag{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.16);border-radius:20px;padding:4px 10px;font-size:13px;font-weight:800}
+#deb .hero h3{font-size:26px;margin:6px 0 2px;color:#fff}#deb .bd h3{color:var(--ink)}#deb .hero p{margin:0;opacity:.9}
+#deb .bd{padding:16px 18px 18px}
+#deb .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#deb .st div{background:var(--tile);border-radius:14px;padding:10px 6px;text-align:center}#deb .st b{display:block;font-family:"Baloo 2",system-ui,sans-serif;font-size:21px;line-height:1.1}
+#deb .cmp{border-radius:13px;padding:11px 13px;margin-bottom:12px;background:var(--tile)}
+.chk{display:flex;gap:10px;align-items:center;padding:11px 12px;border:1.5px solid var(--line);border-radius:13px;margin-bottom:8px;font-weight:700;cursor:pointer}
+.chk.on{background:color-mix(in srgb,var(--ok) 16%,transparent);border-color:var(--ok);text-decoration:line-through}
 </style>
 <section class="band set" id="reglages"><div class="wrap">
   <div class="hd"><h2>Réglages</h2></div>
+  <div class="card supbox" id="supBox" style="margin-bottom:16px"></div>
   <div class="sg">
-    <div class="card">
+    <div class="card adm">
       <h3>Calculs</h3>
       <div class="fld"><label for="sFlow">Débit de la douche (L/min)</label><input id="sFlow" type="number" step="0.5" min="1" inputmode="decimal"><span class="mute small">Chronomètre le remplissage d'un seau de 2 L : 12 s = 10 L/min.</span></div>
       <div class="fld"><label for="sDed">Temps hors de l'eau à déduire (min)</label><input id="sDed" type="number" step="1" min="0" inputmode="numeric"><span class="mute small">Déshabillage, habillage, brossage de dents… Utilisé seulement sans la carte « douche ».</span></div>
       <div class="fld"><label for="sCost">Coût d'un litre d'eau chaude (€/L)</label><input id="sCost" type="number" step="0.001" min="0" inputmode="decimal"><span class="mute small">Eau + chauffage : en général entre 0,008 et 0,015 €.</span></div>
+      <div class="mrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div class="fld"><label for="sOr">Seuil orange (L)</label><input id="sOr" type="number" step="5" min="10" inputmode="numeric"></div><div class="fld"><label for="sRed">Seuil rouge (L)</label><input id="sRed" type="number" step="5" min="20" inputmode="numeric"></div></div>
       <button class="pri" id="saveS" type="button">Enregistrer</button>
       <h3 style="margin-top:22px">Membres</h3>
       <div id="mlist"></div>
@@ -167,24 +189,39 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border
       <div class="btns"><button class="pri" id="sCon" type="button">Connecter</button><button id="sLink" type="button">Copier le lien d'installation</button><button class="dan" id="sOff" type="button">Déconnecter</button></div>
       <p class="mute small" id="syncSt"></p>
       </details></div>
+      <div class="adm">
+      <h3>✅ Rappel avant de sortir</h3>
+      <p class="mute small" style="margin-top:0">Affiché dans le débriefing. Active ou coupe selon la saison (chauffage en été…).</p>
+      <div id="remList"></div>
+      <div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px"><input id="newRem" placeholder="Ajouter un rappel" aria-label="Nouveau rappel"><button id="addRem" type="button">Ajouter</button></div>
+      <button id="testDeb" type="button" style="margin-top:8px">🎬 Voir le débriefing</button>
+      <h3 style="margin-top:22px">📲 Push sur mon téléphone (ntfy)</h3>
+      <p class="mute small" style="margin-top:0">Facultatif. Dans l'appli ntfy : <b>+</b> › abonne-toi au canal ci-dessous (serveur ntfy.sh par défaut). Rien à installer d'autre.</p>
+      <div class="fld"><label for="nTopic">Canal secret</label><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:0"><input id="nTopic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="douches-…"><button id="nGen" type="button">🎲</button></div></div>
+      <div class="fld"><label for="nMode">Quand ?</label><select id="nMode"><option value="off">Jamais (éteint)</option><option value="all">À chaque douche finie</option><option value="over">Seulement au-dessus du seuil rouge</option></select></div>
+      <label class="chk" style="font-weight:600"><input type="checkbox" id="nStart"> Aussi à l'entrée dans la salle de bain</label>
+      <div class="btns"><button class="pri" id="nSave" type="button">Enregistrer</button><button id="nTest" type="button">📨 Tester</button></div>
+      </div>
       <h3 style="margin-top:22px">Cartes NFC (Raccourcis iPhone)</h3>
       <p class="mute small" style="margin-top:0">Une seule carte pour toute la famille, collée près de la porte. Chacun fait ce réglage une fois sur son iPhone : le badge enregistre la douche sans ouvrir l'appli.</p>
       <div id="links"></div>
       <h3 style="margin-top:22px">Données</h3>
-      <div class="btns"><button id="cpCsv" type="button">Copier en CSV</button><button id="cpJson" type="button">Copier en JSON</button><button id="demo" type="button">Charger un exemple</button></div>
+      <div class="btns"><button id="cpCsv" type="button">Copier en CSV</button><button id="cpJson" type="button">Copier en JSON</button><button id="demo" class="adm" type="button">Charger un exemple</button></div>
       <textarea id="out" aria-label="Export" readonly hidden></textarea>
-      <div class="btns" style="margin-top:10px"><button class="dan" id="clrDemo" type="button">Effacer l'exemple</button><button class="dan" id="clrAll" type="button">Effacer tout l'historique</button></div>
+      <div class="btns adm" style="margin-top:10px"><button class="dan" id="clrDemo" type="button">Effacer l'exemple</button><button class="dan" id="clrAll" type="button">Effacer tout l'historique</button></div>
     </div>
   </div>
 </div></section>
+<div id="deb" role="dialog" aria-modal="true" aria-label="Débriefing de la douche"><div class="m"><div class="hero"><span class="tag" id="dTag"></span><canvas id="dCv"></canvas><h3 id="dTitle"></h3><p id="dSub"></p></div><div class="bd"><div class="st" id="dStats"></div><div class="cmp" id="dCmp"></div><div id="dRemWrap"><h3 style="font-size:18px;margin:4px 0 8px;display:flex;justify-content:space-between">✅ Avant de sortir <span class="mute small" id="dProg"></span></h3><div id="dRem"></div></div><button class="pri" id="dClose" type="button" style="width:100%;margin-top:8px">👍 C'est tout bon</button></div></div></div>
 <div id="toast" role="status"></div>
 
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
-const APP_VERSION = "2026-12-04.165159";
+const APP_VERSION = "2026-12-05.122810";
 const LS = "suiviDouches.v1";
-const DEF = {flow:10, deduct:3, cost:0.01, members:[]};
+const DEF_REM = [{id:"r1",t:"💡 Éteindre la lumière",on:true},{id:"r2",t:"🧺 Étendre sa serviette",on:true},{id:"r3",t:"🪟 Ouvrir la fenêtre pour aérer",on:true},{id:"r4",t:"🌡️ Éteindre le chauffage",on:true},{id:"r5",t:"🧹 Enlever les cheveux et rincer la douche",on:true}];
+const DEF = {flow:10, deduct:3, cost:0.01, orange:50, red:80, members:[]};
 const COLORS = ["#0a5f8a","#e8553a","#18a7b5","#8e5bd6","#e0a100","#2f9e5b","#d6457f","#556270"];
 const S = {cfg:null, sess:[], act:{}, ready:false, mode:"…", period:7, ro:false};
 const $ = id => document.getElementById(id);
@@ -197,7 +234,9 @@ const fmtE = n => n.toLocaleString("fr-FR",{style:"currency",currency:"EUR",mini
 const fmtD = ms => { const s = Math.max(0, Math.round(ms/1000)), m = Math.floor(s/60); return m >= 60 ? Math.floor(m/60)+" h "+String(m%60).padStart(2,"0") : m+":"+String(s%60).padStart(2,"0"); };
 const mins = ms => Math.round(ms/60000) + " min";
 const dayKey = t => { const d = new Date(t); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); };
-const lvl = l => l < 50 ? "var(--ok)" : l <= 80 ? "var(--warn)" : "var(--bad)";
+const thr = () => ({o: cfg().orange || 50, r: cfg().red || 80});
+const lvl = l => l < thr().o ? "var(--ok)" : l < thr().r ? "var(--warn)" : "var(--bad)";
+const lvlHex = l => l < thr().o ? "#1f9d55" : l < thr().r ? "#e08a00" : "#d23b2e";
 let toastT;
 const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("s"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("s"), 3200); };
 
@@ -241,7 +280,7 @@ function opsOn(send){
   };
 }
 function memDoc(key){ let d = {cfg:null, sess:[], act:{}}; try { d = Object.assign(d, JSON.parse(localStorage.getItem(key) || "{}")); } catch(e){} return d; }
-function show(d){ S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b) => b.start - a.start); S.act = Object.assign({}, d.act); render(); setTimeout(autoClaim, 0); }
+function show(d){ S.cfg = d.cfg; S.sess = d.sess.slice().sort((a,b) => b.start - a.start); S.act = Object.assign({}, d.act); render(); setTimeout(autoClaim, 0); setTimeout(debMaybe, 400); }
 /* Comme Wouaf : l'appli sait qui tu es (prénom choisi ici). Un iPhone inconnu vient de badger (< 15 min) → c'est le mien. */
 const CLAIM_MS = 15 * 60000;
 let claiming = false;
@@ -348,7 +387,7 @@ function runHash(){
 addEventListener("hashchange", () => { hashDone = false; if (S.ready) runHash(); });
 
 /* ---------- Rendu ---------- */
-function render(){ renderLive(); renderDash(); renderHist(); renderSet(); }
+function render(){ document.body.classList.toggle("sup", supOn()); renderLive(); renderDash(); renderHist(); renderSet(); renderSup(); }
 function renderWho(){
   if ($("whoami").contains(document.activeElement)) return;
   const c = cfg(), me = c.members.find(m => m.id === moi());
@@ -363,11 +402,11 @@ function renderDevAsk(){
 function renderLive(){
   const now = Date.now(), c = cfg(); renderWho(); renderDevAsk();
   $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le serveur familial." : "Données partagées entre tous les téléphones de la famille.");
-  $("mems").innerHTML = c.members.map(m => {
+  $("mems").innerHTML = c.members.filter(m => !m.auto).map(m => {
     const a = S.act[m.id];
-    if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div><div class="row"><button class="go" data-a="in" data-m="${esc(m.id)}" type="button">Entrer</button></div></div>`; }
+    if (!a) { const last = S.sess.find(s => s.who === m.id); return `<div class="mem"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}${m.id === moi() ? ' <span class="mute small">(toi)</span>' : ""}</div><div class="mute small">${last ? "Dernière fois : " + new Date(last.start).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + " · " + fmtL(last.liters) : "Pas encore de passage"}</div></div>`; }
     const w = water(a, now);
-    return `<div class="mem on"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="t" data-tick="${esc(m.id)}">${fmtD(now-a.start)}</div><div class="small mute" data-sub="${esc(m.id)}">${a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain"} · ${fmtL(w.l)}</div><div class="row"><button class="water" data-a="w" data-m="${esc(m.id)}" type="button">${a.waterStart ? "Couper l'eau" : "Ouvrir l'eau"}</button><button class="go" data-a="out" data-m="${esc(m.id)}" type="button">Sortir</button></div><div class="row"><button data-a="ns" data-m="${esc(m.id)}" type="button">${a.noShower ? "Finalement, douche" : "Pas de douche"}</button><button data-a="x" data-m="${esc(m.id)}" type="button">Annuler</button></div></div>`;
+    return `<div class="mem on"><div class="nm"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.name)}</div><div class="t" data-tick="${esc(m.id)}">${fmtD(now-a.start)}</div><div class="small mute" data-sub="${esc(m.id)}">${a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain"} · ${fmtL(w.l)}</div>${supOn() ? `<div class="row adm"><button data-a="out" data-m="${esc(m.id)}" type="button">⏹ Arrêter</button><button data-a="x" data-m="${esc(m.id)}" type="button">Annuler</button></div>` : ""}</div>`;
   }).join("") || `<div class="empty">Les prénoms apparaissent ici dès le premier badge.</div>`;
   renderTank(now);
 }
@@ -379,10 +418,10 @@ function renderTank(now){
   const max = 120, H = 260, lv = Math.min(1, l/max), y = 20 + (1-lv)*H, col = lvl(l);
   const mk = v => 20 + (1 - v/max)*H;
   const waves = "M0 " + y + " q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V300 H0Z";
-  $("tank").innerHTML = `<svg viewBox="0 0 120 300" role="img" aria-label="Réservoir : ${Math.round(l)} litres"><defs><clipPath id="cp"><rect x="10" y="20" width="100" height="${H}" rx="18"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="10" y="20" width="100" height="${H}" rx="18" fill="var(--tile)"/><g clip-path="url(#cp)"><g class="wv"><path d="${waves}" transform="translate(0 0)" fill="${col}" opacity=".95"/><path d="${waves}" transform="translate(120 0)" fill="${col}" opacity=".95"/></g><rect x="10" y="20" width="100" height="${H}" fill="url(#gl)"/></g><line x1="10" x2="110" y1="${mk(50)}" y2="${mk(50)}" stroke="var(--mute)" stroke-dasharray="4 4"/><line x1="10" x2="110" y1="${mk(80)}" y2="${mk(80)}" stroke="var(--mute)" stroke-dasharray="4 4"/><rect x="10" y="20" width="100" height="${H}" rx="18" fill="none" stroke="var(--line)" stroke-width="3"/><rect x="40" y="6" width="40" height="14" rx="5" fill="var(--blue)"/></svg>`;
+  $("tank").innerHTML = `<svg viewBox="0 0 120 300" role="img" aria-label="Réservoir : ${Math.round(l)} litres"><defs><clipPath id="cp"><rect x="10" y="20" width="100" height="${H}" rx="18"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect x="10" y="20" width="100" height="${H}" rx="18" fill="var(--tile)"/><g clip-path="url(#cp)"><g class="wv"><path d="${waves}" transform="translate(0 0)" fill="${col}" opacity=".95"/><path d="${waves}" transform="translate(120 0)" fill="${col}" opacity=".95"/></g><rect x="10" y="20" width="100" height="${H}" fill="url(#gl)"/></g><line x1="10" x2="110" y1="${mk(thr().o)}" y2="${mk(thr().o)}" stroke="var(--mute)" stroke-dasharray="4 4"/><line x1="10" x2="110" y1="${mk(thr().r)}" y2="${mk(thr().r)}" stroke="var(--mute)" stroke-dasharray="4 4"/><rect x="10" y="20" width="100" height="${H}" rx="18" fill="none" stroke="var(--line)" stroke-width="3"/><rect x="40" y="6" width="40" height="14" rx="5" fill="var(--blue)"/></svg>`;
   const m = who ? mem(who) : null;
   $("tk").innerHTML = !who ? `<div class="big" style="color:var(--mute)">0 L</div><p class="mute">Personne pour l'instant. La jauge se remplit dès qu'une douche commence.</p>`
-    : `<div class="mute small">${ids.length ? "En direct · " + esc(m.name) : "Dernière douche · " + esc(m.name)}</div><div class="big" style="color:${col}">${fmtL(l)}</div><dl><dt>Coût</dt><dd>${fmtE(l*c.cost)}</dd>${a ? `<dt>Salle de bain</dt><dd>${fmtD(now-a.start)}</dd><dt>Eau ${w.mode}</dt><dd>${fmtD(w.ms)}</dd>` : `<dt>Durée</dt><dd>${mins(S.sess[0].bathMs)}</dd>`}</dl><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>&lt; 50 L</span><span><i class="dot" style="background:var(--warn)"></i>50–80 L</span><span><i class="dot" style="background:var(--bad)"></i>&gt; 80 L</span></div>`;
+    : `<div class="mute small">${ids.length ? "En direct · " + esc(m.name) : "Dernière douche · " + esc(m.name)}</div><div class="big" style="color:${col}">${fmtL(l)}</div><dl><dt>Coût</dt><dd>${fmtE(l*c.cost)}</dd>${a ? `<dt>Salle de bain</dt><dd>${fmtD(now-a.start)}</dd><dt>Eau ${w.mode}</dt><dd>${fmtD(w.ms)}</dd>` : `<dt>Durée</dt><dd>${mins(S.sess[0].bathMs)}</dd>`}</dl><div class="legend"><span><i class="dot" style="background:var(--ok)"></i>&lt; ${thr().o} L</span><span><i class="dot" style="background:var(--warn)"></i>${thr().o}–${thr().r} L</span><span><i class="dot" style="background:var(--bad)"></i>&gt; ${thr().r} L</span></div>`;
 }
 function inPeriod(){ const p = S.period; if (!p) return S.sess; const t0 = new Date(); t0.setHours(0,0,0,0); const from = t0.getTime() - (p-1)*86400000; return S.sess.filter(s => s.start >= from); }
 function renderDash(){
@@ -431,7 +470,7 @@ let histN = 30;
 function renderHist(){
   $("hCount").textContent = S.sess.length ? S.sess.length + " passage" + (S.sess.length>1?"s":"") : "";
   if (!S.sess.length){ $("hist").innerHTML = `<div class="empty"><p>Aucun passage enregistré pour l'instant.</p><button class="pri" data-a="demo" type="button">Voir avec un exemple</button></div>`; return; }
-  $("hist").innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Quand</th><th>Qui</th><th class="n">Salle de bain</th><th class="n">Eau</th><th class="n">Litres</th><th class="n">Coût</th><th></th></tr></thead><tbody>${S.sess.slice(0,histN).map(s => `<tr><td class="nw">${new Date(s.start).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${s.demo ? ' <span class="mute small">(exemple)</span>' : ""}</td><td><span class="dot" style="display:inline-block;background:${esc(mem(s.who).color)}"></span> ${esc(mem(s.who).name)}</td><td class="n">${mins(s.bathMs)}</td><td class="n">${s.mode === "aucune" ? "pas de douche" : mins(s.waterMs) + " " + esc(s.mode)}</td><td class="n"><b style="color:${lvl(s.liters)}">${fmtL(s.liters)}</b></td><td class="n">${fmtE(s.cost)}</td><td class="n"><button data-a="del" data-id="${esc(s.id)}" type="button">Supprimer</button></td></tr>`).join("")}</tbody></table></div>${S.sess.length > histN ? '<p><button data-a="more" type="button">Afficher plus</button></p>' : ""}`;
+  $("hist").innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Quand</th><th>Qui</th><th class="n">Salle de bain</th><th class="n">Eau</th><th class="n">Litres</th><th class="n">Coût</th><th></th></tr></thead><tbody>${S.sess.slice(0,histN).map(s => `<tr><td class="nw">${new Date(s.start).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}${s.demo ? ' <span class="mute small">(exemple)</span>' : ""}</td><td><span class="dot" style="display:inline-block;background:${esc(mem(s.who).color)}"></span> ${esc(mem(s.who).name)}</td><td class="n">${mins(s.bathMs)}</td><td class="n">${s.mode === "aucune" ? "pas de douche" : mins(s.waterMs) + " " + esc(s.mode)}</td><td class="n"><b style="color:${lvl(s.liters)}">${fmtL(s.liters)}</b></td><td class="n">${fmtE(s.cost)}</td><td class="n">${supOn() ? `<button data-a="del" data-id="${esc(s.id)}" type="button">Supprimer</button>` : ""}</td></tr>`).join("")}</tbody></table></div>${S.sess.length > histN ? '<p><button data-a="more" type="button">Afficher plus</button></p>' : ""}`;
 }
 function base(){ if (APP_URL && S.mode === "partagé") return APP_URL; return location.origin + location.pathname; }
 function syncCfg(){ try { return JSON.parse(localStorage.getItem(SYNC) || "null"); } catch(e){ return null; } }
@@ -439,7 +478,9 @@ function qlink(extra){ const sc = syncCfg(), p = new URLSearchParams(extra); if 
 let setDirty = false;
 function renderSet(){
   const c = cfg();
-  if (!setDirty){ $("sFlow").value = c.flow; $("sDed").value = c.deduct; $("sCost").value = c.cost; }
+  if (!setDirty){ $("sFlow").value = c.flow; $("sDed").value = c.deduct; $("sCost").value = c.cost; $("sOr").value = thr().o; $("sRed").value = thr().r; }
+  if (!$("remList").contains(document.activeElement)) $("remList").innerHTML = (c.rem || DEF_REM).map(r => `<div class="rrow"><input type="checkbox" data-rt="${esc(r.id)}" ${r.on ? "checked" : ""} aria-label="Activer"><span style="opacity:${r.on ? 1 : .5}">${esc(r.t)}</span><button class="dan" data-a="remDel" data-r="${esc(r.id)}" type="button" style="min-height:36px;padding:0 10px">✕</button></div>`).join("");
+  const nt = c.ntfy || {}; if (!["nTopic","nMode"].includes(document.activeElement && document.activeElement.id) && !ntDirty){ $("nTopic").value = nt.topic || ""; $("nMode").value = nt.mode || "off"; $("nStart").checked = !!nt.start; }
   if (!$("mlist").contains(document.activeElement)) $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
   const q = S.mode !== "partagé";
   $("syncBox").hidden = S.mode === "partagé";
@@ -449,7 +490,7 @@ function renderSet(){
   const srv = (sc2 && sc2.url) || SERVEUR, l1 = me ? srv + "/badge?qui=" + encodeURIComponent(me.name) + kq : "", l2on = me ? l1 + "&eau=on" : "", l2off = me ? l1 + "&eau=off" : "";
   const dl = (href, t) => `<a href="${esc(href)}" target="_blank" rel="noopener" class="dlbtn">${t}</a>`;
   const manual = `<details class="small" style="margin-top:8px"><summary class="mute">${SC_PORTE ? "Le téléchargement ne marche pas ?" : "Faire le raccourci à la main"}</summary><ol class="steps"><li>À l'étape « Exécuter immédiatement », choisis <b>Nouvelle automatisation vide</b>.</li><li>Ajoute <b>Obtenir le contenu de l'URL</b> et colle ton lien :</li></ol><div class="lk"><div><code>${esc(l1)}</code></div><button data-cp="${esc(l1)}" type="button">Copier</button></div><ol class="steps" start="3"><li>Ajoute <b>Afficher la notification</b> avec « Contenu de l'URL ».</li></ol></details>`;
-  $("links").innerHTML = !me ? `<p class="mute">Choisis d'abord, en haut de l'appli, à qui est ce téléphone.</p>` : `<h3>🚪 Badger en entrant et en sortant</h3><p class="small" style="margin:4px 0">Une seule carte près de la porte. Une fois sur ton téléphone, 2 minutes :</p><ol class="steps">${SC_PORTE ? `<li>${dl(SC_PORTE, "⬇️ Télécharger le raccourci « Badge salle de bain »")}<span class="mute small">Touche <b>Ajouter le raccourci</b>. Rien à écrire. Si Raccourcis reste sur « Galerie » : ferme complètement l'appli Raccourcis et réessaie.</span></li>` : ""}<li>App <b>Raccourcis</b> › onglet <b>Automatisation</b> › <b>+</b></li><li><b>NFC</b> › <b>Scanner</b> › approche le <b>haut de ton iPhone</b> de la carte. Nomme-la « Salle de bain ».</li><li><b>Exécuter immédiatement</b>${SC_PORTE ? ` › choisis le raccourci <b>« Badge salle de bain »</b> › <b>OK</b>` : ""}.</li></ol>${manual}<p class="mute small">✅ Pour essayer : badge, la notification « C'est parti, ${esc(me.name)} » s'affiche ; rebadge plus tard, le résumé arrive. Le raccourci te reconnaît grâce au nom de ton iPhone (« iPhone de ${esc(me.name)} » : Réglages › Général › Informations › Nom).</p><h3 style="margin-top:18px">🎙️ Siri pour l'eau (optionnel)</h3><p class="small" style="margin:4px 0">Le badge compte le temps dans la salle de bain. Pour compter <b>vraiment</b> le temps sous l'eau, un seul mot : <b>« Dis Siri, douche »</b> quand l'eau coule, <b>« Dis Siri, douche »</b> quand tu la coupes (savon, fin). Autant de fois que tu veux 🌱</p>${SC_EAU ? `<ol class="steps"><li>${dl(SC_EAU, "⬇️ Télécharger le raccourci « Douche »")}</li><li>Son nom, « Douche », est le mot à dire à Siri.</li></ol>` : `<p class="mute small" style="margin:0">Raccourcis › onglet <b>Raccourcis</b> › <b>+</b>, nomme-le <b>« Douche »</b> : <b>Obtenir le contenu de l'URL</b> avec ce lien, puis <b>Énoncer le texte</b>.</p><div class="lk"><div><code>${esc(l1 + "&eau=1")}</code></div><button data-cp="${esc(l1 + "&eau=1")}" type="button">Copier</button></div>`}`;
+  $("links").innerHTML = !me ? `<p class="mute">Choisis d'abord, en haut de l'appli, à qui est ce téléphone.</p>` : `<h3>🚪 Badger en entrant et en sortant</h3><p class="small" style="margin:4px 0">Une seule carte près de la porte. Une fois sur ton téléphone, 2 minutes :</p><ol class="steps">${SC_PORTE ? `<li>${dl(SC_PORTE, "⬇️ Télécharger le raccourci « Badge salle de bain »")}<span class="mute small">Touche <b>Ajouter le raccourci</b>. Rien à écrire. Si Raccourcis reste sur « Galerie » : ferme complètement l'appli Raccourcis et réessaie.</span></li>` : ""}<li>App <b>Raccourcis</b> › onglet <b>Automatisation</b> › <b>+</b></li><li><b>NFC</b> › <b>Scanner</b> › approche le <b>haut de ton iPhone</b> de la carte. Nomme-la « Salle de bain ».</li><li><b>Exécuter immédiatement</b>${SC_PORTE ? ` › choisis le raccourci <b>« Badge salle de bain »</b> › <b>OK</b>` : ""}.</li></ol>${manual}<p class="mute small">✅ Pour essayer : badge, la notification « C'est parti, ${esc(me.name)} » s'affiche ; rebadge plus tard, le résumé arrive. Le raccourci te reconnaît grâce au nom de ton iPhone (« iPhone de ${esc(me.name)} » : Réglages › Général › Informations › Nom).</p><h3 style="margin-top:18px">🎙️ Siri pour l'eau (optionnel)</h3><p class="small" style="margin:4px 0">Le badge compte le temps dans la salle de bain. Pour compter <b>vraiment</b> le temps sous l'eau, un seul mot : <b>« Dis Siri, douche »</b> quand l'eau coule, <b>« Dis Siri, douche »</b> quand tu la coupes (savon, fin). Autant de fois que tu veux 🌱</p>${SC_EAU ? `<ol class="steps"><li>${dl(SC_EAU, "⬇️ Télécharger le raccourci « Douche »")}</li><li>Son nom, « Douche », est le mot à dire à Siri.</li></ol><p class="mute small">Pour que Siri marche sous la douche : Réglages › Siri › <b>Autoriser Siri en mode verrouillé</b>, et <b>Réponses de Siri › Préférer les réponses vocales</b>. Vérifie qu'aucun appareil de l'app Maison ne s'appelle « Douche ».</p>` : `<p class="mute small" style="margin:0">Raccourcis › onglet <b>Raccourcis</b> › <b>+</b>, nomme-le <b>« Douche »</b> : <b>Obtenir le contenu de l'URL</b> avec ce lien, puis <b>Énoncer le texte</b>.</p><div class="lk"><div><code>${esc(l1 + "&eau=1")}</code></div><button data-cp="${esc(l1 + "&eau=1")}" type="button">Copier</button></div>`}`;
 }
 function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
 setInterval(tick, 1000);
@@ -488,10 +529,14 @@ document.addEventListener("click", async e => {
       else { await store.setCfg(Object.assign({}, c, {members:c.members.map(x => x.id === b.dataset.f ? Object.assign({}, x, {name:n, auto:false}) : x)})); }
       renderDevAsk(); toast("C'est noté : " + n); return; }
     if (a === "pick"){ S.pick = true; renderWho(); return; }
-    if (a === "in") await startBath(mid, false);
-    else if (a === "out") await endBath(mid);
-    else if (a === "w") await toggleWater(mid);
-    else if (a === "ns") await patchAct(mid, {noShower:!S.act[mid].noShower, waterStart:null});
+    if (["out","x","del","demo","rm","remDel"].includes(a) && !supGuard()) return;
+    if (a === "out") await endBath(mid);
+    else if (a === "remDel"){ if (confirm2("rd"+b.dataset.r, b, "Sûr ?")) await store.setCfg(Object.assign({}, cfg(), {rem:(cfg().rem || DEF_REM).filter(r => r.id !== b.dataset.r)})); }
+    else if (a === "supCreate") await supCreate();
+    else if (a === "supUnlock") await supUnlock();
+    else if (a === "supLock"){ try { localStorage.removeItem(SUPK); } catch(err){} render(); toast("🔒 Mode superviseur verrouillé"); }
+    else if (a === "supChange"){ S.supChg = !S.supChg; renderSup(); }
+    else if (a === "supChangeOk") await supChange();
     else if (a === "x"){ if (confirm2("x"+mid, b, "Sûr ?")) { await store.setAct(mid, null); toast("Passage annulé"); } }
     else if (a === "del"){ if (confirm2("d"+b.dataset.id, b, "Confirmer")) { await store.delSess(b.dataset.id); toast("Supprimé"); } }
     else if (a === "more"){ histN += 50; renderHist(); }
@@ -501,17 +546,17 @@ document.addEventListener("click", async e => {
 });
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { S.period = +b.dataset.p; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderDash(); }));
 $("goSet").addEventListener("click", () => $("reglages").scrollIntoView({behavior:"smooth"}));
-["sFlow","sDed","sCost"].forEach(id => $(id).addEventListener("input", () => setDirty = true));
-$("saveS").addEventListener("click", async () => { const f = +$("sFlow").value, d = +$("sDed").value, c = +$("sCost").value; if (!(f > 0) || !(d >= 0) || !(c >= 0)) return toast("Valeurs invalides"); setDirty = false; await store.setCfg(Object.assign({}, cfg(), {flow:f, deduct:d, cost:c})).catch(()=>{}); toast("Réglages enregistrés"); });
-$("mlist").addEventListener("change", async e => { const t = e.target, c = cfg(); const ms = c.members.map(m => Object.assign({}, m)); const m = ms.find(x => x.id === (t.dataset.n || t.dataset.c)); if (!m) return; if (t.dataset.n) m.name = t.value.trim() || m.name; else m.color = t.value; await store.setCfg(Object.assign({}, c, {members:ms})).catch(()=>{}); });
-$("addM").addEventListener("click", async () => { const n = $("newM").value.trim(); if (!n) return; const c = cfg(); let id = slug(n), k = 2; while (c.members.some(m => m.id === id)) id = slug(n) + "-" + k++; await store.setCfg(Object.assign({}, c, {members:[...c.members, {id, name:n, color:COLORS[c.members.length % COLORS.length]}]})).catch(()=>{}); $("newM").value = ""; });
+["sFlow","sDed","sCost","sOr","sRed"].forEach(id => $(id).addEventListener("input", () => setDirty = true));
+$("saveS").addEventListener("click", async () => { if (!supGuard()) return; const f = +$("sFlow").value, d = +$("sDed").value, c = +$("sCost").value, o = +$("sOr").value, r = +$("sRed").value; if (!(f > 0) || !(d >= 0) || !(c >= 0) || !(o >= 10) || !(r > o)) return toast("Valeurs invalides (le rouge doit être au-dessus de l'orange)"); setDirty = false; await store.setCfg(Object.assign({}, cfg(), {flow:f, deduct:d, cost:c, orange:o, red:r})).catch(()=>{}); toast("Réglages enregistrés"); });
+$("mlist").addEventListener("change", async e => { if (!supGuard()) return; const t = e.target, c = cfg(); const ms = c.members.map(m => Object.assign({}, m)); const m = ms.find(x => x.id === (t.dataset.n || t.dataset.c)); if (!m) return; if (t.dataset.n) m.name = t.value.trim() || m.name; else m.color = t.value; await store.setCfg(Object.assign({}, c, {members:ms})).catch(()=>{}); });
+$("addM").addEventListener("click", async () => { if (!supGuard()) return; const n = $("newM").value.trim(); if (!n) return; const c = cfg(); let id = slug(n), k = 2; while (c.members.some(m => m.id === id)) id = slug(n) + "-" + k++; await store.setCfg(Object.assign({}, c, {members:[...c.members, {id, name:n, color:COLORS[c.members.length % COLORS.length]}]})).catch(()=>{}); $("newM").value = ""; });
 $("newM").addEventListener("keydown", e => { if (e.key === "Enter") $("addM").click(); });
 const csv = () => "date;personne;salle_de_bain_min;eau_min;mode;litres;cout_eur\n" + S.sess.map(s => [new Date(s.start).toLocaleString("fr-FR"), mem(s.who).name, Math.round(s.bathMs/60000), Math.round(s.waterMs/60000), s.mode, String(s.liters).replace(".",","), String(s.cost).replace(".",",")].join(";")).join("\n");
 const out = async txt => { $("out").hidden = false; $("out").value = txt; try { await navigator.clipboard.writeText(txt); toast("Copié dans le presse-papiers"); } catch(e){ $("out").select(); toast("Texte affiché ci-dessous, copie-le à la main"); } };
 $("cpCsv").addEventListener("click", () => out(csv()));
 $("cpJson").addEventListener("click", () => out(JSON.stringify({reglages:cfg(), passages:S.sess}, null, 1)));
-$("clrDemo").addEventListener("click", async e => { if (!confirm2("cd", e.target, "Confirmer")) return; await store.delMany(S.sess.filter(s => s.demo).map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
-$("clrAll").addEventListener("click", async e => { if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; await store.delMany(S.sess.map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
+$("clrDemo").addEventListener("click", async e => { if (!supGuard()) return; if (!confirm2("cd", e.target, "Confirmer")) return; await store.delMany(S.sess.filter(s => s.demo).map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
+$("clrAll").addEventListener("click", async e => { if (!supGuard()) return; if (!confirm2("ca", e.target, "Vraiment tout effacer ?")) return; await store.delMany(S.sess.map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer tout l'historique"; toast("Historique effacé"); });
 
 /* ---------- Synchro ---------- */
 $("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url)) return toast("Adresse invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
@@ -534,6 +579,112 @@ if (location.protocol.startsWith("http")){
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
   addEventListener("pageshow", e => { if (e.persisted) checkUpdate(); });
 }
+
+/* ---------- Superviseur (code haché, gardé dans les réglages partagés ; rien n'est en clair) ---------- */
+const SUPK = LS + ".sup";
+let supFails = 0, supLockUntil = 0;
+async function sha(s){
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join(""); }
+  catch(e){ let h1 = 0x811c9dc5, h2 = 5381; for (const ch of s){ const c = ch.codePointAt(0); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2, 33) ^ c) >>> 0; } return "f" + h1.toString(16) + h2.toString(16); }
+}
+const supCfg = () => cfg().sup;
+function supOn(){ const s = supCfg(); if (!s || !s.hash) return true; try { return localStorage.getItem(SUPK) === s.hash; } catch(e){ return false; } }
+function supGuard(){ if (supOn()) return true; toast("🔒 Réservé à " + (supCfg().name || "au superviseur")); return false; }
+function renderSup(){
+  const box = $("supBox"); if (box.contains(document.activeElement)) return;
+  const s = supCfg(), me = cfg().members.find(m => m.id === moi());
+  if (!s || !s.hash){ box.innerHTML = `<h3>🛡️ Superviseur</h3><p class="mute small" style="margin-top:0">Choisis un code : ensuite, seul le superviseur pourra changer les réglages, les membres, supprimer une douche ou tout effacer. Les autres voient tout, mais ne peuvent rien modifier.</p><div class="fld"><label for="supName">Prénom du superviseur</label><input id="supName" value="${esc(me ? me.name : "")}"></div><div class="mrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div class="fld"><label for="supC1">Code (4 caractères min.)</label><input id="supC1" type="password" autocomplete="new-password"></div><div class="fld"><label for="supC2">Confirme</label><input id="supC2" type="password" autocomplete="new-password"></div></div><button class="pri" data-a="supCreate" type="button">🛡️ Créer le superviseur</button>`; return; }
+  if (!supOn()){ box.innerHTML = `<h3>🔒 Réglages réservés à ${esc(s.name)}</h3><p class="mute small" style="margin-top:0">Tout le monde voit les douches. Pour modifier, entre le code superviseur (retenu sur ce téléphone).</p><div class="mrow" style="grid-template-columns:minmax(0,1fr) auto;margin:0"><input id="supCode" type="password" autocomplete="current-password" aria-label="Code superviseur" placeholder="Code superviseur"><button class="pri" data-a="supUnlock" type="button">Déverrouiller</button></div>`; return; }
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>🛡️ Superviseur actif : ${esc(s.name)}</b><div class="btns"><button data-a="supChange" type="button">🔑 Changer le code</button><button data-a="supLock" type="button">🔒 Verrouiller</button></div></div>${S.supChg ? `<div class="mrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin:10px 0 0"><input id="supN1" type="password" placeholder="Nouveau code" aria-label="Nouveau code" autocomplete="new-password"><input id="supN2" type="password" placeholder="Confirme" aria-label="Confirme" autocomplete="new-password"><button class="pri" data-a="supChangeOk" type="button">OK</button></div>` : ""}`;
+}
+async function supCreate(){
+  const n = ($("supName").value || "").trim(), c1 = $("supC1").value, c2 = $("supC2").value;
+  if (!n) return toast("Écris le prénom du superviseur"); if (c1.length < 4) return toast("Code trop court (4 caractères min.)"); if (c1 !== c2) return toast("Les deux codes ne correspondent pas");
+  const salt = Math.random().toString(36).slice(2, 12), hash = await sha(salt + "::" + c1);
+  try { localStorage.setItem(SUPK, hash); } catch(e){}
+  document.activeElement.blur(); await store.setCfg(Object.assign({}, cfg(), {sup:{name:n, salt, hash}})); toast("🛡️ Superviseur " + n + " créé"); render();
+}
+async function supUnlock(){
+  if (Date.now() < supLockUntil) return toast("Trop d'essais : attends " + Math.ceil((supLockUntil - Date.now())/1000) + " s");
+  const s = supCfg(), h = await sha(s.salt + "::" + $("supCode").value);
+  if (h === s.hash){ supFails = 0; try { localStorage.setItem(SUPK, h); } catch(e){} document.activeElement.blur(); render(); toast("🔓 Mode superviseur activé"); }
+  else { if (++supFails >= 5){ supFails = 0; supLockUntil = Date.now() + 60000; } toast("Code incorrect"); }
+}
+async function supChange(){
+  const c1 = $("supN1").value, c2 = $("supN2").value; if (c1.length < 4) return toast("Code trop court"); if (c1 !== c2) return toast("Les deux codes ne correspondent pas");
+  const salt = Math.random().toString(36).slice(2, 12), hash = await sha(salt + "::" + c1);
+  try { localStorage.setItem(SUPK, hash); } catch(e){} S.supChg = false; document.activeElement.blur();
+  await store.setCfg(Object.assign({}, cfg(), {sup:Object.assign({}, supCfg(), {salt, hash})})); toast("🔑 Code changé"); render();
+}
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "supCode") supUnlock(); });
+
+/* ---------- Rappels de sortie & push ---------- */
+let ntDirty = false;
+["nTopic","nMode","nStart"].forEach(id => $(id).addEventListener("input", () => ntDirty = true));
+$("remList").addEventListener("change", async e => { const id = e.target.dataset.rt; if (!id || !supGuard()) return; await store.setCfg(Object.assign({}, cfg(), {rem:(cfg().rem || DEF_REM).map(r => r.id === id ? Object.assign({}, r, {on:e.target.checked}) : r)})); });
+$("addRem").addEventListener("click", async () => { if (!supGuard()) return; const t = $("newRem").value.trim(); if (!t) return; $("newRem").value = ""; await store.setCfg(Object.assign({}, cfg(), {rem:[...(cfg().rem || DEF_REM), {id:"r" + Date.now().toString(36), t, on:true}]})); toast("Rappel ajouté"); });
+$("newRem").addEventListener("keydown", e => { if (e.key === "Enter") $("addRem").click(); });
+$("nGen").addEventListener("click", () => { $("nTopic").value = "douches-" + (supCfg() && supCfg().name ? slug(supCfg().name) : "famille") + "-" + Math.random().toString(36).slice(2, 8); ntDirty = true; if ($("nMode").value === "off") $("nMode").value = "all"; });
+$("nSave").addEventListener("click", async () => { if (!supGuard()) return; const topic = $("nTopic").value.trim(); if (topic && !/^[A-Za-z0-9_-]{6,64}$/.test(topic)) return toast("Canal : 6 à 64 lettres, chiffres, - ou _"); ntDirty = false; await store.setCfg(Object.assign({}, cfg(), {ntfy:{topic, mode:$("nMode").value, start:$("nStart").checked}})); toast("Push enregistré"); });
+$("nTest").addEventListener("click", async () => { const topic = $("nTopic").value.trim(); if (!/^[A-Za-z0-9_-]{6,64}$/.test(topic)) return toast("Crée d'abord un canal (🎲)"); try { const r = await fetch("https://ntfy.sh/" + topic, {method:"POST", body:"✅ Suivi Douches : les notifications marchent !"}); toast(r.ok ? "📨 Envoyé : regarde l'appli ntfy" : "ntfy ne répond pas"); } catch(e){ toast("ntfy injoignable"); } });
+
+/* ---------- Débriefing de fin de douche (à l'ouverture de l'appli, sur le téléphone de la personne) ---------- */
+const DEBK = LS + ".deb", DEB_MS = 45 * 60000;
+let debAnim = 0;
+function debSeen(){ try { return JSON.parse(localStorage.getItem(DEBK) || "[]"); } catch(e){ return []; } }
+function debMaybe(){
+  if (!S.ready || document.hidden || $("deb").classList.contains("o")) return;
+  const me = moi(); if (!me) return;
+  const s = S.sess.find(x => x.who === me && !x.demo); if (!s || Date.now() - (s.end || s.start) > DEB_MS) return;
+  const seen = debSeen(); if (seen.includes(s.id)) return;
+  try { localStorage.setItem(DEBK, JSON.stringify([s.id, ...seen].slice(0, 30))); } catch(e){}
+  debOpen(s);
+}
+function debOpen(s){
+  const m = mem(s.who), o = thr().o, r = thr().r, red = s.liters >= r, ora = !red && s.liters >= o;
+  $("dTag").textContent = red ? "🔴 Douche longue" : ora ? "🟠 Limite" : "🌿 Douche éco";
+  $("dTitle").textContent = (red ? "Oups " : ora ? "Bien reçu " : "Bravo ") + m.name + " !";
+  $("dSub").textContent = red ? "Un peu longue cette fois : tu feras mieux la prochaine !" : ora ? "Pense à couper l'eau pendant le savon." : "Super gestion de l'eau, la planète dit merci 🌍";
+  $("dStats").innerHTML = `<div><b>${mins(s.bathMs)}</b><span class="small mute">salle de bain</span></div><div><b>${s.mode === "aucune" ? "—" : mins(s.waterMs)}</b><span class="small mute">sous l'eau${s.mode === "mesurée" ? " ✓" : ""}</span></div><div><b>${fmtL(s.liters)}</b><span class="small mute">${fmtE(s.cost)}</span></div>`;
+  const prev = S.sess.filter(x => x.who === s.who && x.id !== s.id && x.liters > 0 && !x.demo), avg = prev.length ? prev.reduce((a,x) => a + x.liters, 0) / prev.length : null;
+  const wk = S.sess.filter(x => x.who === s.who && !x.demo && x.start > Date.now() - 7*86400000);
+  let line = avg === null ? "✨ Première douche enregistrée !" : s.liters <= avg * 0.9 ? `⬇️ <b>${Math.round(avg - s.liters)} L de moins</b> que ta moyenne (${fmtL(avg)}). Bien joué !` : s.liters >= avg * 1.1 ? `⬆️ <b>${Math.round(s.liters - avg)} L de plus</b> que ta moyenne (${fmtL(avg)}).` : `🎯 Pile dans ta moyenne (${fmtL(avg)}).`;
+  if (s.cuts) line += `<br>🌱 Eau coupée ${s.cuts === 1 ? "une fois" : s.cuts + " fois"} pendant la douche : bravo !`;
+  line += `<br><span class="small mute">7 derniers jours : ${wk.length} passage${wk.length > 1 ? "s" : ""} · ${fmtL(wk.reduce((a,x) => a + x.liters, 0))}</span>`;
+  $("dCmp").innerHTML = line;
+  $("dCmp").style.background = red ? "color-mix(in srgb,var(--bad) 14%,transparent)" : ora ? "color-mix(in srgb,var(--warn) 16%,transparent)" : "color-mix(in srgb,var(--ok) 14%,transparent)";
+  const rem = (cfg().rem || DEF_REM).filter(x => x.on);
+  $("dRemWrap").hidden = !rem.length;
+  $("dRem").innerHTML = rem.map(x => `<div class="chk" role="checkbox" aria-checked="false" tabindex="0"><span>☐</span><span>${esc(x.t)}</span></div>`).join("");
+  debProg(); $("deb").classList.add("o"); debDraw(lvlHex(s.liters), Math.min(1, Math.max(.12, s.liters / (r * 1.15))));
+}
+function debProg(){ const a = $("dRem").children.length, d = $("dRem").querySelectorAll(".chk.on").length; $("dProg").textContent = a ? d + "/" + a : ""; }
+$("dRem").addEventListener("click", e => { const c = e.target.closest(".chk"); if (!c) return; c.classList.toggle("on"); c.firstChild.textContent = c.classList.contains("on") ? "☑" : "☐"; c.setAttribute("aria-checked", c.classList.contains("on")); debProg(); });
+$("dRem").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter"){ e.preventDefault(); e.target.click(); } });
+function debClose(){ $("deb").classList.remove("o"); cancelAnimationFrame(debAnim); }
+$("dClose").addEventListener("click", debClose);
+$("deb").addEventListener("click", e => { if (e.target.id === "deb") debClose(); });
+$("testDeb").addEventListener("click", () => { const s = S.sess.find(x => x.who === moi()) || {id:"demo", who:moi() || (cfg().members[0] || {}).id || "?", start:Date.now()-9*60000, end:Date.now(), bathMs:9*60000, waterMs:5*60000, mode:"mesurée", liters:48, cost:.48, cuts:1}; debOpen(s); });
+function debDraw(col, fill){
+  const cv = $("dCv"), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth || 340, H = cv.clientHeight || 180;
+  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, drops = Array.from({length:16}, (_, i) => ({a:i/16*Math.PI*2, r:1.35 + (i%3)*.13, sp:.4 + (i%4)*.15, y:(i%5-2)*.12}));
+  let t = 0; cancelAnimationFrame(debAnim);
+  const frame = () => {
+    t += reduce ? 0 : .03; g.clearRect(0, 0, W, H);
+    const cx = W/2, cy = H/2, R = Math.min(W, H)*.36, lvlY = cy + R - 2*R*Math.min(1, fill*Math.min(1, .25 + t*.6));
+    const glow = g.createRadialGradient(cx, cy, R*.2, cx, cy, R*1.6); glow.addColorStop(0, col + "55"); glow.addColorStop(1, "transparent"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI*2); g.clip(); g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(cx-R, cy-R, 2*R, 2*R);
+    for (const [k, al] of [[0, .95], [1.7, .55]]){ g.beginPath(); g.moveTo(cx-R, cy+R); for (let x = cx-R; x <= cx+R; x += 4) g.lineTo(x, lvlY + Math.sin(x/16 + t*2.2 + k)*5 + Math.sin(x/37 - t*1.3)*3); g.lineTo(cx+R, cy+R); g.closePath(); g.globalAlpha = al; g.fillStyle = col; g.fill(); }
+    g.globalAlpha = 1; const hl = g.createLinearGradient(cx-R, cy-R, cx+R, cy+R); hl.addColorStop(0, "rgba(255,255,255,.35)"); hl.addColorStop(.45, "rgba(255,255,255,0)"); g.fillStyle = hl; g.fillRect(cx-R, cy-R, 2*R, 2*R); g.restore();
+    g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI*2); g.stroke();
+    g.lineWidth = 4; g.strokeStyle = col; g.beginPath(); g.arc(cx, cy, R + 9, -Math.PI/2, -Math.PI/2 + Math.PI*2*fill); g.stroke();
+    for (const d of drops){ const a = d.a + t*d.sp; g.globalAlpha = .7; g.fillStyle = "#e0f2fe"; g.beginPath(); g.arc(cx + Math.cos(a)*R*d.r, cy + (d.y + Math.sin(t*1.8 + d.a)*.12)*R*1.2 + Math.sin(a)*R*.25, 3, 0, Math.PI*2); g.fill(); }
+    g.globalAlpha = 1; if (!reduce) debAnim = requestAnimationFrame(frame);
+  };
+  frame();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(debMaybe, 600); });
 
 /* ---------- Démarrage ---------- */
 { const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");
