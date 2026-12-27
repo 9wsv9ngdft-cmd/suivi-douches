@@ -8,9 +8,12 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0a5f8a">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Baloo 2";font-weight:600;font-display:swap;src:url(polices/baloo-2-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(polices/baloo-2-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:400;font-display:swap;src:url(polices/nunito-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:700;font-display:swap;src:url(polices/nunito-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Nunito Sans";font-weight:800;font-display:swap;src:url(polices/nunito-sans-latin-800-normal.woff2) format("woff2")}
 /* VOICE: chaleureux, familial, clair — un tableau de bord de maison, pas de bureau.
    IDEA: la salle de bain carrelée et son compteur d'eau.
    PICTURE: un grand réservoir d'eau vivant qui se remplit pendant la douche, jauge 50 / 80 L.
@@ -222,7 +225,7 @@ select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px
 <script>
 {
 const APP_URL = "https://claude.ai/artifact/G4aVvddkS8tGfJjxqMeeZP";
-const APP_VERSION = "2026-12-22.102511";
+const APP_VERSION = "2026-12-27.183008";
 const LS = "suiviDouches.v1";
 const DEF_REM = [{id:"r1",t:"💡 Éteindre la lumière",on:true},{id:"r2",t:"🧺 Étendre sa serviette",on:true},{id:"r3",t:"🪟 Ouvrir la fenêtre pour aérer",on:true},{id:"r4",t:"🌡️ Éteindre le chauffage",on:true},{id:"r5",t:"🧹 Enlever les cheveux et rincer la douche",on:true}];
 const DEF = {flow:10, deduct:3, cost:0.01, orange:50, red:80, members:[]};
@@ -259,7 +262,17 @@ let store;
 const SYNC = LS + ".sync";
 // Raccourcis iCloud partagés par Éric : les mêmes pour toute la famille (ils envoient le nom de l'iPhone). Vides = étapes à la main.
 const SC_PORTE = "https://www.icloud.com/shortcuts/c00588a8290b48b58fe2dabb569a4703", SC_EAU = "https://www.icloud.com/shortcuts/cc8b463295fa463c97fe80639a4fa14a";
-const SERVEUR = "https://wouaf-notifs.6fgbcr2vtp.workers.dev/douches";
+// Page ouverte en http = servie par le Mac de la maison (mac/douches.py) : les données viennent du Mac, à la même adresse.
+const MAC = location.protocol === "http:";
+const SERVEUR = MAC ? location.origin + "/douches" : "https://wouaf-notifs.6fgbcr2vtp.workers.dev/douches";
+// En http, l'iPhone refuse la copie moderne : on garde l'ancienne méthode en secours.
+async function copier(txt){
+  try { await navigator.clipboard.writeText(txt); return; } catch(e){}
+  const t = document.createElement("textarea"); t.value = txt; t.readOnly = true; t.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+  document.body.append(t); t.select(); t.setSelectionRange(0, txt.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+  t.remove(); if (!ok) throw new Error("copie");
+}
 const newId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function applyOp(d, o){
   if (o.op === "setCfg") d.cfg = o.cfg;
@@ -322,7 +335,7 @@ function sheetStore(url, key){
   const pull = async () => {
     if (pending) return;
     try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(key), {cache:"no-store"}); let st; try { st = await r.json(); } catch(e){ note("Le serveur familial répond, mais pas encore avec les données (déploiement en cours ou mal réglé)."); return; } S.offline = false; if (!pending && take(st)) show(d); }
-    catch(e){ S.offline = true; note("Hors ligne : affichage des dernières données connues."); }
+    catch(e){ S.offline = true; note(MAC ? "Le Mac ne répond pas : es-tu sur le Wi-Fi de la maison ? Voici les dernières données connues." : "Hors ligne : affichage des dernières données connues."); }
   };
   const send = o => { applyOp(d, o); show(d); pending++;
     q = q.then(async () => {
@@ -411,7 +424,7 @@ function renderDevAsk(){
 }
 function renderLive(){
   const now = Date.now(), c = cfg(); renderWho(); renderDevAsk();
-  $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? "Synchronisé avec le serveur familial." : "Données partagées entre tous les téléphones de la famille.");
+  $("note").textContent = S.msg || (!S.ready ? "Connexion aux données…" : S.mode === "local" ? "Mode local : les données restent sur cet appareil. Ajoute la clé familiale dans les réglages pour partager." : S.mode === "sheet" ? (MAC ? "🏠 Données gardées à la maison, sur le Mac." : "Synchronisé avec le serveur familial.") : "Données partagées entre tous les téléphones de la famille.");
   // Plus de liste « qui est dans la salle de bain » : seulement, pour le superviseur, les passages en cours (Arrêter / Annuler)
   $("mems").innerHTML = !supOn() ? "" : c.members.filter(m => !m.auto && S.act[m.id]).map(m => {
     const a = S.act[m.id];
@@ -499,13 +512,15 @@ function renderSet(){
   const nt = c.ntfy || {}; if (!["nTopic","nMode"].includes(document.activeElement && document.activeElement.id) && !ntDirty){ $("nTopic").value = nt.topic || ""; $("nMode").value = nt.mode || "off"; $("nStart").checked = !!nt.start; }
   if (!$("mlist").contains(document.activeElement)) $("mlist").innerHTML = c.members.map(m => `<div class="mrow"><input type="color" value="${esc(m.color)}" data-c="${esc(m.id)}" aria-label="Couleur de ${esc(m.name)}"><input value="${esc(m.name)}" data-n="${esc(m.id)}" aria-label="Prénom"><button class="dan" data-a="rm" data-m="${esc(m.id)}" type="button">Retirer</button></div>`).join("");
   const q = S.mode !== "partagé";
-  $("syncBox").hidden = S.mode === "partagé";
+  $("syncBox").hidden = MAC || S.mode === "partagé";
   const sc = syncCfg(); if (document.activeElement !== $("sUrl") && document.activeElement !== $("sKey")){ $("sUrl").value = sc ? sc.url : SERVEUR; $("sKey").value = sc ? sc.k : ""; }
   $("syncSt").textContent = S.mode === "sheet" ? (S.synced ? "Connecté · dernière synchro " + new Date(S.synced).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "Connexion…") : "Pas connecté : les données restent sur ce téléphone.";
-  const me = c.members.find(m => m.id === moi()), sc2 = syncCfg(), kq = sc2 && sc2.k ? "&k=" + encodeURIComponent(sc2.k) : "";
+  const me = c.members.find(m => m.id === moi()), sc2 = MAC ? null : syncCfg(), kq = sc2 && sc2.k ? "&k=" + encodeURIComponent(sc2.k) : "";
   const srv = (sc2 && sc2.url) || SERVEUR, l1 = me ? srv + "/badge?qui=" + encodeURIComponent(me.name) + kq : "", l2on = me ? l1 + "&eau=on" : "", l2off = me ? l1 + "&eau=off" : "";
   const dl = (href, t) => `<a href="${esc(href)}" target="_blank" rel="noopener" class="dlbtn">${t}</a>`;
   const manual = `<details class="small" style="margin-top:8px"><summary class="mute">${SC_PORTE ? "Le téléchargement ne marche pas ?" : "Faire le raccourci à la main"}</summary><ol class="steps"><li>À l'étape « Exécuter immédiatement », choisis <b>Nouvelle automatisation vide</b>.</li><li>Ajoute <b>Obtenir le contenu de l'URL</b> et colle ton lien :</li></ol><div class="lk"><div><code>${esc(l1)}</code></div><button data-cp="${esc(l1)}" type="button">Copier</button></div><ol class="steps" start="3"><li>Ajoute <b>Afficher la notification</b> avec « Contenu de l'URL ».</li></ol></details>`;
+  const lien = u => `<div class="lk"><div><code>${esc(u)}</code></div><button data-cp="${esc(u)}" type="button">Copier</button></div>`;
+  if (MAC && me){ $("links").innerHTML = `<p class="small" style="margin:4px 0"><b>Tes liens personnels, ${esc(me.name)}.</b> Ils marchent sur le Wi-Fi de la maison, même sans Internet. Pour essayer, tu peux les ouvrir dans Safari.</p><h3 style="margin-top:14px">🚪 Carte NFC</h3><ol class="steps"><li>App <b>Raccourcis</b> › <b>Automatisation</b> › ton automatisation NFC de la salle de bain (ou <b>+</b> › <b>NFC</b> › <b>Scanner</b>, puis <b>Exécuter immédiatement</b>).</li><li>Remplace son action par <b>Obtenir le contenu de l'URL</b>, avec ce lien :</li></ol>${lien(l1)}<ol class="steps" start="3"><li>Ajoute <b>Afficher la notification</b> avec « Contenu de l'URL ».</li><li>Badge une fois. Si l'iPhone demande l'accès au réseau local, touche <b>Autoriser</b>.</li></ol><h3 style="margin-top:18px">🎙️ Siri pour l'eau (optionnel)</h3><ol class="steps"><li>App <b>Raccourcis</b> › ton raccourci <b>« Douche »</b> (ou <b>+</b>, nommé « Douche »).</li><li><b>Obtenir le contenu de l'URL</b> avec ce lien, puis <b>Énoncer le texte</b> :</li></ol>${lien(l1 + "&eau=1")}`; return; }
   $("links").innerHTML = !me ? `<p class="mute">Choisis d'abord, en haut de l'appli, à qui est ce téléphone.</p>` : `<h3>🚪 Badger en entrant et en sortant</h3><p class="small" style="margin:4px 0">Une seule carte près de la porte. Une fois sur ton téléphone, 2 minutes :</p><ol class="steps">${SC_PORTE ? `<li>${dl(SC_PORTE, "⬇️ Télécharger le raccourci « Badge salle de bain »")}<span class="mute small">Touche <b>Ajouter le raccourci</b>. Rien à écrire. Si Raccourcis reste sur « Galerie » : ferme complètement l'appli Raccourcis et réessaie.</span></li>` : ""}<li>App <b>Raccourcis</b> › onglet <b>Automatisation</b> › <b>+</b></li><li><b>NFC</b> › <b>Scanner</b> › approche le <b>haut de ton iPhone</b> de la carte. Nomme-la « Salle de bain ».</li><li><b>Exécuter immédiatement</b>${SC_PORTE ? ` › choisis le raccourci <b>« Badge salle de bain »</b> › <b>OK</b>` : ""}.</li></ol>${manual}<p class="mute small">✅ Pour essayer : badge, la notification « C'est parti, ${esc(me.name)} » s'affiche ; rebadge plus tard, le résumé arrive. Le raccourci te reconnaît grâce au nom de ton iPhone (« iPhone de ${esc(me.name)} » : Réglages › Général › Informations › Nom).</p><h3 style="margin-top:18px">🎙️ Siri pour l'eau (optionnel)</h3><p class="small" style="margin:4px 0">Le badge compte le temps dans la salle de bain. Pour compter <b>vraiment</b> le temps sous l'eau, un seul mot : <b>« Dis Siri, douche »</b> quand l'eau coule, <b>« Dis Siri, douche »</b> quand tu la coupes (savon, fin). Autant de fois que tu veux 🌱</p>${SC_EAU ? `<ol class="steps"><li>${dl(SC_EAU, "⬇️ Télécharger le raccourci « Douche »")}</li><li>Son nom, « Douche », est le mot à dire à Siri.</li></ol><p class="mute small">Pour que Siri marche sous la douche : Réglages › Siri › <b>Autoriser Siri en mode verrouillé</b>, et <b>Réponses de Siri › Préférer les réponses vocales</b>. Vérifie qu'aucun appareil de l'app Maison ne s'appelle « Douche ».</p>` : `<p class="mute small" style="margin:0">Raccourcis › onglet <b>Raccourcis</b> › <b>+</b>, nomme-le <b>« Douche »</b> : <b>Obtenir le contenu de l'URL</b> avec ce lien, puis <b>Énoncer le texte</b>.</p><div class="lk"><div><code>${esc(l1 + "&eau=1")}</code></div><button data-cp="${esc(l1 + "&eau=1")}" type="button">Copier</button></div>`}`;
 }
 function tick(){ const now = Date.now(); for (const id in S.act){ const a = S.act[id], el = document.querySelector(`[data-tick="${CSS.escape(id)}"]`), sb = document.querySelector(`[data-sub="${CSS.escape(id)}"]`); if (el) el.textContent = fmtD(now-a.start); if (sb) sb.textContent = (a.noShower ? "Pas de douche" : a.waterStart ? "Eau ouverte" : "Dans la salle de bain") + " · " + fmtL(water(a, now).l); } if (Object.keys(S.act).length) renderTank(now); }
@@ -532,7 +547,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || !store) return;
   const a = b.dataset.a, mid = b.dataset.m;
   try {
-    if (b.dataset.cp){ try { await navigator.clipboard.writeText(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
+    if (b.dataset.cp){ try { await copier(b.dataset.cp); toast("Lien copié"); } catch(err){ $("out").hidden = false; $("out").value = b.dataset.cp; $("out").select(); toast("Copie bloquée : lien affiché dans « Données »"); } return; }
     if (a === "me"){ try { localStorage.setItem(ME, mid); } catch(err){} S.pick = false; document.activeElement.blur(); render(); toast("Ce téléphone est à " + mem(mid).name); setTimeout(autoClaim, 300); return; }
     if (a === "meAdd"){ const n = ($("meNew").value || "").trim(); if (!n) return toast("Écris ton prénom"); const c = cfg(); let m = c.members.find(x => x.name.toLowerCase() === n.toLowerCase());
       if (!m){ let id = slug(n), k = 2; while (c.members.some(x => x.id === id)) id = slug(n) + "-" + k++; m = {id, name:n, color:COLORS[c.members.length % COLORS.length]}; await store.setCfg(Object.assign({}, c, {members:[...c.members, m]})); }
@@ -568,7 +583,7 @@ $("mlist").addEventListener("change", async e => { if (!supGuard()) return; cons
 $("addM").addEventListener("click", async () => { if (!supGuard()) return; const n = $("newM").value.trim(); if (!n) return; const c = cfg(); let id = slug(n), k = 2; while (c.members.some(m => m.id === id)) id = slug(n) + "-" + k++; await store.setCfg(Object.assign({}, c, {members:[...c.members, {id, name:n, color:COLORS[c.members.length % COLORS.length]}]})).catch(()=>{}); $("newM").value = ""; });
 $("newM").addEventListener("keydown", e => { if (e.key === "Enter") $("addM").click(); });
 const csv = () => "date;personne;salle_de_bain_min;eau_min;mode;litres;cout_eur\n" + S.sess.map(s => [new Date(s.start).toLocaleString("fr-FR"), mem(s.who).name, Math.round(s.bathMs/60000), Math.round(s.waterMs/60000), s.mode, String(s.liters).replace(".",","), String(s.cost).replace(".",",")].join(";")).join("\n");
-const out = async txt => { $("out").hidden = false; $("out").value = txt; try { await navigator.clipboard.writeText(txt); toast("Copié dans le presse-papiers"); } catch(e){ $("out").select(); toast("Texte affiché ci-dessous, copie-le à la main"); } };
+const out = async txt => { $("out").hidden = false; $("out").value = txt; try { await copier(txt); toast("Copié dans le presse-papiers"); } catch(e){ $("out").select(); toast("Texte affiché ci-dessous, copie-le à la main"); } };
 $("cpCsv").addEventListener("click", () => out(csv()));
 $("cpJson").addEventListener("click", () => out(JSON.stringify({reglages:cfg(), passages:S.sess}, null, 1)));
 $("clrDemo").addEventListener("click", async e => { if (!supGuard()) return; if (!confirm2("cd", e.target, "Confirmer")) return; await store.delMany(S.sess.filter(s => s.demo).map(s => s.id)).catch(()=>{}); e.target.textContent = "Effacer l'exemple"; toast("Exemple effacé"); });
@@ -577,7 +592,7 @@ $("clrAll").addEventListener("click", async e => { if (!supGuard()) return; if (
 /* ---------- Synchro ---------- */
 $("sCon").addEventListener("click", () => { const url = $("sUrl").value.trim() || SERVEUR, k = $("sKey").value.trim(); if (!/^https:\/\/[^\s]+$/.test(url)) return toast("Adresse invalide"); try { localStorage.setItem(SYNC, JSON.stringify({url, k})); } catch(e){} location.reload(); });
 $("sOff").addEventListener("click", e => { if (!confirm2("off", e.target, "Confirmer")) return; try { localStorage.removeItem(SYNC); } catch(err){} location.reload(); });
-$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Rien à partager : l'adresse de l'appli suffit"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await navigator.clipboard.writeText(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
+$("sLink").addEventListener("click", async () => { const sc = syncCfg(); if (!sc) return toast("Rien à partager : l'adresse de l'appli suffit"); const u = base() + "?" + new URLSearchParams(sc.url === SERVEUR ? {k:sc.k} : {sync:sc.url, k:sc.k}); try { await copier(u); toast("Lien d'installation copié"); } catch(e){ $("out").hidden = false; $("out").value = u; toast("Lien affiché dans « Données »"); } });
 
 /* ---------- Mise à jour automatique (comme Wouaf) : relit la page sur le serveur et se recharge si la version a changé ---------- */
 let updChecking = false;
@@ -610,9 +625,26 @@ if (location.protocol.startsWith("http")){
 /* ---------- Superviseur (code haché, gardé dans les réglages partagés ; rien n'est en clair) ---------- */
 const SUPK = LS + ".sup";
 let supFails = 0, supLockUntil = 0;
+function sha256(m){   // même résultat que crypto.subtle : le code superviseur déjà choisi reste valable
+  const rot = (x, n) => (x >>> n) | (x << (32 - n)), K = [], H = [];
+  const frac = x => ((x - Math.floor(x)) * 4294967296) | 0;
+  for (let n = 2; K.length < 64; n++){ let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0){ p = false; break; } if (p){ if (H.length < 8) H.push(frac(Math.sqrt(n))); K.push(frac(Math.cbrt(n))); } }
+  const L = m.length, b = new Uint8Array(((L + 8 >> 6) + 1) * 64), v = new DataView(b.buffer), w = new Int32Array(64);
+  b.set(m); b[L] = 128; v.setUint32(b.length - 4, L * 8);
+  for (let o = 0; o < b.length; o += 64){
+    for (let i = 0; i < 64; i++) w[i] = i < 16 ? v.getInt32(o + i * 4) : w[i-16] + (rot(w[i-15], 7) ^ rot(w[i-15], 18) ^ (w[i-15] >>> 3)) + w[i-7] + (rot(w[i-2], 17) ^ rot(w[i-2], 19) ^ (w[i-2] >>> 10));
+    let [a, c, d, e, f, g, h, k] = H;
+    for (let i = 0; i < 64; i++){
+      const t1 = (k + (rot(f, 6) ^ rot(f, 11) ^ rot(f, 25)) + ((f & g) ^ (~f & h)) + K[i] + w[i]) | 0, t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & c) ^ (a & d) ^ (c & d))) | 0;
+      k = h; h = g; g = f; f = (e + t1) | 0; e = d; d = c; c = a; a = (t1 + t2) | 0;
+    }
+    [a, c, d, e, f, g, h, k].forEach((x, i) => H[i] = (H[i] + x) | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
 async function sha(s){
   try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join(""); }
-  catch(e){ let h1 = 0x811c9dc5, h2 = 5381; for (const ch of s){ const c = ch.codePointAt(0); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2, 33) ^ c) >>> 0; } return "f" + h1.toString(16) + h2.toString(16); }
+  catch(e){ return sha256(new TextEncoder().encode(s)); }   // en http (page du Mac), crypto.subtle n'existe pas
 }
 const supCfg = () => cfg().sup;
 function supOn(){ const s = supCfg(); if (!s || !s.hash) return true; try { return localStorage.getItem(SUPK) === s.hash; } catch(e){ return false; } }
@@ -751,9 +783,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 
 /* ---------- Démarrage ---------- */
 { const p = new URLSearchParams(location.search); const u = p.get("sync") || SERVEUR, k = p.get("k");
-  if (k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} } }
+  if (!MAC && k && /^https:\/\/[^\s]+$/.test(u)){ try { localStorage.setItem(SYNC, JSON.stringify({url:u, k})); } catch(e){} } }
 render();
-const fallback = () => { if (store) return; const sc = syncCfg() || {url:SERVEUR, k:""}; store = sheetStore(sc.url, sc.k); };
+const fallback = () => { if (store) return; const sc = (!MAC && syncCfg()) || {url:SERVEUR, k:""}; store = sheetStore(sc.url, sc.k); };
 if (window.claude && typeof window.claude.use === "function"){
   window.claude.use("db").then(db => { if (store) return; if (db){ store = dbStore(db); } else fallback(); }).catch(fallback);
 } else fallback();

@@ -26,3 +26,13 @@ Comme une même carte ne peut déclencher qu'une seule automatisation par télé
 
 `index.html` contient `const APP_VERSION`. L'appli relit sa page à l'ouverture et au retour, et se recharge si le numéro a changé.
 Le hook `.githooks/pre-commit` change le numéro à chaque commit de `index.html` : dans un nouveau clone, lancer une fois `git config core.hooksPath .githooks`.
+
+## Sur le Mac de la maison
+
+`mac/douches.py` sert la même appli et garde les douches sur le Mac, sans Internet : `http://<nom du Mac>.local:8101/`, Wi-Fi de la maison seulement, sans mot de passe.
+Installer ou mettre à jour : `sh mac/installer.sh` (service `fr.maison.douches`, données dans `~/.douches`, une copie par jour dans `~/.douches/copies`).
+
+- La page ouverte en `http` parle au Mac ; en `https` (GitHub Pages), au serveur Cloudflare, comme avant.
+- Pendant l'essai, le Mac recopie toutes les 5 minutes les douches notées chez Cloudflare (jamais l'inverse). Pour arrêter : créer `~/.douches/SANS_COPIE` et relancer le service.
+- Écran de la maison : `/douches/ecran.json`, même forme que `dch` dans `/ecran.json` du Worker.
+- Tests : `python3 tests/mac_test.py` et `node tests/mac_page.cjs` (Playwright).
